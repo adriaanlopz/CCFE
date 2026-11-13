@@ -1,0 +1,61 @@
+x-servicio: &servicio
+  restart: unless-stopped
+  environment: &entorno
+    TZ: Europe/Madrid
+    JWT_SECRET: ${JWT_SECRET:-trenops-clave-solo-para-desarrollo}
+    CORS_ORIGINS: "http://localhost:8090"
+    USUARIOS_URL: "http://usuarios:8000"
+    RED_URL: "http://red:8000"
+    TRENES_URL: "http://trenes:8000"
+    ALERTAS_URL: "http://alertas:8000"
+
+services:
+  usuarios:
+    <<: *servicio
+    build: { context: ., args: { SERVICIO: usuarios } }
+    image: trenops-usuarios:0.1.0
+    environment: { <<: *entorno, ROOT_PATH: /api/usuarios }
+    ports: ["8091:8000"]
+
+  red:
+    <<: *servicio
+    build: { context: ., args: { SERVICIO: red } }
+    image: trenops-red:0.1.0
+    environment: { <<: *entorno, ROOT_PATH: /api/red, RED_CACHE: /datos }
+    volumes: ["datos_red:/datos"]
+    ports: ["8092:8000"]
+
+  trenes:
+    <<: *servicio
+    build: { context: ., args: { SERVICIO: trenes } }
+    image: trenops-trenes:0.1.0
+    environment:
+      <<: *entorno
+      ROOT_PATH: /api/trenes
+      TRENES_FUENTES: ${TRENES_FUENTES:-directo}
+      TRENES_CARPETA_GRABADA: /app/muestras/ultima
+      TRENES_INTERVALO: ${TRENES_INTERVALO:-20}
+    ports: ["8093:8000"]
+
+  alertas:
+    <<: *servicio
+    build: { context: ., args: { SERVICIO: alertas } }
+    image: trenops-alertas:0.1.0
+    environment: { <<: *entorno, ROOT_PATH: /api/alertas }
+    ports: ["8094:8000"]
+
+  panel:
+    build: { context: ., dockerfile: frontend/Dockerfile }
+    image: trenops-panel:0.1.0
+    ports: ["8090:80"]
+    volumes:
+      - ./frontend/web:/usr/share/nginx/html:ro
+    restart: unless-stopped
+    depends_on:
+      usuarios: { condition: service_healthy }
+      red: { condition: service_healthy }
+      trenes: { condition: service_healthy }
+      alertas: { condition: service_healthy }
+
+volumes:
+  datos_red:

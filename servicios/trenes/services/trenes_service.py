@@ -1,0 +1,405 @@
+import logging
+import re
+from datetime import datetime, timedelta
+from typing import Dict, List, Optional, Tuple
+
+from comun.clientes import ServicioNoDisponible
+from comun.geo import distancia_m
+from trenes.models.producto import Categoria
+from trenes.models.tren import METROS_CERCA_ESTACION, EstadoTren, Tren, TrenCercanias, TrenVisor
+from trenes.services.fuentes import LectorFuentes
+
+log = logging.getLogger("trenops.trenes")
+UMBRALES_RETRASO = ((60, "critica"), (30, "aviso"))
+SEGUNDOS_AVISO_PARADO_VIA = 300
+MINUTOS_OLVIDO = 15
+PATRON_RUTA = re.compile(r"^(?P<nucleo>\d{2})T\d{4}(?P<linea>.+)$")
+
+
+def corregir_medianoche(segundos: int) -> int:
+    if segundos > 43200:
+        return segundos - 86400
+    if segundos < -43200:
+        return segundos + 86400
+    return segundos
+
+
+def entero(valor) -> Optional[int]:
+    try:
+        return int(str(valor).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+class TrenesService:
+
+    def __init__(self, lector: LectorFuentes, clientes=None) -> None:
+        self.lector: LectorFuentes = lector
+        self.clientes = clientes
+        self.trenes: Dict[str, Tren] = {}
+        self.recorridos: Dict[str, dict] = {}
+        self.estaciones: Dict[str, dict] = {}
+        self.lineas: Dict[str, dict] = {}
+        self.avisos: List[dict] = []
+        self.actualizado_en: Optional[datetime] = None
+        self.ciclos: int = 0
+        self._retraso_avisado: Dict[str, int] = {}
+        self._parado_avisado: set = set()
+        self._fuentes_caidas: set = set()
+
+    def actualizar(self, ahora: Optional[datetime] = None) -> List[dict]:
+        ahora = ahora or datetime.now()
+        eventos: List[dict] = []
+        vistos_ld = self._leer_visor(ahora)
+        vistos_cer = self._leer_cercanias(ahora)
+        self._leer_avisos()
+        self._olvidar(ahora, vistos_ld, vistos_cer)
+        self._resolver_nombres()
+        eventos += self._eventos_fuentes()
+        eventos += self._eventos_trenes(ahora, silencioso=self.ciclos == 0)
+        if self.ciclos == 0 and self.trenes:
+            eventos.append({"tipo": "sistema", "nivel": "info", "titulo": "Monitorización iniciada",
+                            "mensaje": f"{len(self.trenes)} trenes en circulación al arrancar"})
+        self.ciclos += 1
+        self.actualizado_en = ahora
+        self._enviar(eventos)
+        return eventos
+
+    def _leer_visor(self, ahora: datetime) -> Optional[set]:
+        try:
+            flota = self.lector.leer("flota")
+        except Exception:
+            return None
+        try:
+            recorridos = self.lector.leer("recorridos")
+            self.recorridos = {str(r.get("idTren")): r for r in recorridos.get("trenes", [])}
+        except Exception:
+            pass
+        vistos = set()
+        for dato in flota.get("trenes", []):
+            numero = str(dato.get("codComercial", "")).strip()
+            if not numero or dato.get("latitud") is None:
+                continue
+            tren = self.trenes.get(f"ld-{numero}")
+            if not isinstance(tren, TrenVisor):
+                tren = TrenVisor(numero, entero(dato.get("codProduct")) or 0)
+                self.trenes[tren.id] = tren
+            tren.codigo_producto = entero(dato.get("codProduct")) or tren.codigo_producto
+            momento = datetime.fromtimestamp(dato["time"]) if dato.get("time") else ahora
+            if self.lector.modo == "grabado":
+                momento = ahora
+            tren.registrar_posicion(float(dato["latitud"]), float(dato["longitud"]), momento)
+            if self.lector.modo == "grabado":
+                tren.ultimo_movimiento = ahora
+            tren.retraso_min = entero(dato.get("ultRetraso"))
+            tren.estacion_anterior = dato.get("codEstAnt")
+            tren.estacion_siguiente = dato.get("codEstSig")
+            tren.origen = dato.get("codOrigen")
+            tren.destino = dato.get("codDestino")
+            tren.material = [m.strip() for m in str(dato.get("mat") or "").split(",") if m.strip()]
+            tren.accesible = dato.get("accesible")
+            try:
+                tren.hora_llegada_siguiente = datetime.fromisoformat(dato["horaLlegadaSigEst"]) if dato.get("horaLlegadaSigEst") else None
+            except ValueError:
+                tren.hora_llegada_siguiente = None
+            tren.visto_en = ahora
+            vistos.add(tren.id)
+        return vistos
+
+    def _leer_cercanias(self, ahora: datetime) -> Optional[set]:
+        try:
+            posiciones = self.lector.leer("posiciones")
+        except Exception:
+            return None
+        retrasos: Dict[str, int] = {}
+        try:
+            for entidad in self.lector.leer("retrasos").get("entity", []):
+                actualizacion = entidad.get("tripUpdate", {})
+                id_viaje = actualizacion.get("trip", {}).get("tripId")
+                segundos = actualizacion.get("delay")
+                if segundos is None:
+                    paradas = actualizacion.get("stopTimeUpdate") or [{}]
+                    segundos = (paradas[0].get("arrival") or paradas[0].get("departure") or {}).get("delay")
+                if id_viaje and segundos is not None:
+                    retrasos[id_viaje] = round(corregir_medianoche(int(segundos)) / 60)
+        except Exception:
+            pass
+        vistos = set()
+        for entidad in posiciones.get("entity", []):
+            vehiculo = entidad.get("vehicle", {})
+            posicion = vehiculo.get("position") or {}
+            if posicion.get("latitude") is None:
+                continue
+            info = vehiculo.get("vehicle") or {}
+            id_viaje = (vehiculo.get("trip") or {}).get("tripId", "")
+            id_vehiculo = info.get("id") or entidad.get("id", id_viaje)
+            tren = self.trenes.get(f"cer-{id_vehiculo}")
+            if not isinstance(tren, TrenCercanias):
+                tren = TrenCercanias(id_vehiculo, info.get("label", ""), id_viaje)
+                self.trenes[tren.id] = tren
+            tren.id_viaje = id_viaje
+            tren.actualizar_etiqueta(info.get("label", ""))
+            momento = datetime.fromtimestamp(int(vehiculo["timestamp"])) if vehiculo.get("timestamp") and self.lector.modo == "directo" else ahora
+            tren.registrar_posicion(float(posicion["latitude"]), float(posicion["longitude"]), momento)
+            if self.lector.modo == "grabado":
+                tren.ultimo_movimiento = ahora
+            tren.estado_gtfs = vehiculo.get("currentStatus")
+            tren.estacion_siguiente = vehiculo.get("stopId")
+            tren.retraso_min = retrasos.get(id_viaje, tren.retraso_min)
+            tren.visto_en = ahora
+            vistos.add(tren.id)
+        return vistos
+
+    def _leer_avisos(self) -> None:
+        try:
+            datos = self.lector.leer("avisos")
+        except Exception:
+            return
+        avisos = []
+        for entidad in datos.get("entity", []):
+            alerta = entidad.get("alert", {})
+            textos = (alerta.get("descriptionText") or alerta.get("headerText") or {}).get("translation", [])
+            texto = next((t.get("text", "") for t in textos if t.get("language") in ("es", None)), textos[0].get("text", "") if textos else "")
+            lineas = set()
+            for afectada in alerta.get("informedEntity", []):
+                coincidencia = PATRON_RUTA.match(afectada.get("routeId", ""))
+                if coincidencia:
+                    lineas.add(f"{coincidencia.group('linea')} ({coincidencia.group('nucleo')})")
+            periodo = (alerta.get("activePeriod") or [{}])[0]
+            avisos.append({
+                "id": entidad.get("id"), "texto": texto.strip(), "lineas": sorted(lineas),
+                "inicio": datetime.fromtimestamp(int(periodo["start"])).isoformat() if periodo.get("start") else None,
+                "fin": datetime.fromtimestamp(int(periodo["end"])).isoformat() if periodo.get("end") else None,
+            })
+        cambiados = {a["id"] for a in avisos} != {a["id"] for a in self.avisos}
+        self.avisos = avisos
+        if self.clientes is not None and cambiados:
+            try:
+                self.clientes.sincronizar_avisos(avisos)
+            except ServicioNoDisponible:
+                pass
+
+    def _olvidar(self, ahora: datetime, vistos_ld: Optional[set], vistos_cer: Optional[set]) -> None:
+        limite = ahora - timedelta(minutes=MINUTOS_OLVIDO)
+        for id_tren in list(self.trenes):
+            tren = self.trenes[id_tren]
+            vistos = vistos_ld if isinstance(tren, TrenVisor) else vistos_cer
+            if vistos is not None and id_tren not in vistos and (tren.visto_en is None or tren.visto_en < limite):
+                del self.trenes[id_tren]
+                self._retraso_avisado.pop(id_tren, None)
+                self._parado_avisado.discard(id_tren)
+
+    def _resolver_nombres(self) -> None:
+        if self.clientes is None:
+            return
+        codigos, viajes = set(), set()
+        for tren in self.trenes.values():
+            for codigo in (tren.estacion_anterior, tren.estacion_siguiente, getattr(tren, "origen", None), getattr(tren, "destino", None)):
+                if codigo and codigo not in self.estaciones:
+                    codigos.add(codigo)
+            if isinstance(tren, TrenVisor):
+                for parada in self.recorridos.get(tren.numero, {}).get("estaciones", []):
+                    if parada.get("p") and parada["p"] not in self.estaciones:
+                        codigos.add(parada["p"])
+            if isinstance(tren, TrenCercanias) and tren.id_viaje and tren.id_viaje not in self.lineas:
+                viajes.add(tren.id_viaje)
+        if not codigos and not viajes:
+            return
+        try:
+            respuesta = self.clientes.resolver(sorted(codigos), sorted(viajes))
+        except ServicioNoDisponible:
+            return
+        self.estaciones.update(respuesta.get("estaciones", {}))
+        self.lineas.update(respuesta.get("viajes", {}))
+        for tren in self.trenes.values():
+            if isinstance(tren, TrenCercanias):
+                tren.linea = self.lineas.get(tren.id_viaje)
+
+    def cerca_de_estacion(self, tren: Tren) -> bool:
+        posicion = tren.posicion
+        if posicion is None:
+            return False
+        for codigo in (tren.estacion_anterior, tren.estacion_siguiente):
+            estacion = self.estaciones.get(codigo or "")
+            if estacion and distancia_m(posicion.lat, posicion.lon, estacion["lat"], estacion["lon"]) <= METROS_CERCA_ESTACION:
+                return True
+        return False
+
+    def estado_de(self, tren: Tren, ahora: Optional[datetime] = None) -> EstadoTren:
+        return tren.estado(ahora or self.actualizado_en or datetime.now(), self.cerca_de_estacion(tren))
+
+    def _eventos_fuentes(self) -> List[dict]:
+        eventos = []
+        for nombre, estado in self.lector.estados.items():
+            if nombre == "recorridos":
+                continue
+            if not estado.disponible and estado.ultimo_error and nombre not in self._fuentes_caidas:
+                self._fuentes_caidas.add(nombre)
+                eventos.append({"tipo": "fuente", "nivel": "critica", "titulo": f"Fuente {nombre} sin datos",
+                                "mensaje": f"No se pueden leer los datos de Renfe ({nombre}): {estado.ultimo_error}"})
+            elif estado.disponible and nombre in self._fuentes_caidas:
+                self._fuentes_caidas.discard(nombre)
+                eventos.append({"tipo": "fuente", "nivel": "info", "titulo": f"Fuente {nombre} recuperada",
+                                "mensaje": f"Vuelven a llegar datos de {nombre}"})
+        return eventos
+
+    def _eventos_trenes(self, ahora: datetime, silencioso: bool) -> List[dict]:
+        eventos = []
+        for tren in self.trenes.values():
+            retraso = tren.retraso_min or 0
+            for umbral, nivel in UMBRALES_RETRASO:
+                if retraso >= umbral:
+                    if self._retraso_avisado.get(tren.id, 0) < umbral:
+                        self._retraso_avisado[tren.id] = umbral
+                        if not silencioso:
+                            eventos.append(self._evento(tren, "retraso", nivel, f"{self.titulo(tren)} con {retraso} min de retraso",
+                                                        f"Retraso de {retraso} min {self.tramo(tren)}"))
+                    break
+            estado = self.estado_de(tren, ahora)
+            if estado == EstadoTren.PARADO_VIA and tren.segundos_parado(ahora) >= SEGUNDOS_AVISO_PARADO_VIA:
+                if tren.id not in self._parado_avisado:
+                    self._parado_avisado.add(tren.id)
+                    minutos = round(tren.segundos_parado(ahora) / 60)
+                    eventos.append(self._evento(tren, "parado_via", "critica", f"{self.titulo(tren)} parado en vía",
+                                                f"Lleva {minutos} min detenido fuera de estación {self.tramo(tren)}"))
+            elif estado == EstadoTren.EN_MARCHA:
+                self._parado_avisado.discard(tren.id)
+        return eventos
+
+    def _evento(self, tren: Tren, tipo: str, nivel: str, titulo: str, mensaje: str) -> dict:
+        return {"tipo": tipo, "nivel": nivel, "titulo": titulo, "mensaje": mensaje, "tren_id": tren.id, "numero": tren.numero}
+
+    def _enviar(self, eventos: List[dict]) -> None:
+        if self.clientes is None:
+            return
+        for evento in eventos:
+            try:
+                self.clientes.crear_alerta(evento)
+            except ServicioNoDisponible:
+                log.warning("Alertas no disponible: se pierde el evento %s", evento.get("titulo"))
+                return
+
+    def nombre_estacion(self, codigo: Optional[str]) -> Optional[str]:
+        if not codigo:
+            return None
+        return self.estaciones.get(codigo, {}).get("nombre", codigo)
+
+    def titulo(self, tren: Tren) -> str:
+        if isinstance(tren, TrenCercanias):
+            return f"Cercanías {tren.nombre_linea or ''} {tren.numero}".replace("  ", " ")
+        return f"{tren.producto} {tren.numero}"
+
+    def tramo(self, tren: Tren) -> str:
+        anterior, siguiente = self.nombre_estacion(tren.estacion_anterior), self.nombre_estacion(tren.estacion_siguiente)
+        if anterior and siguiente and anterior != siguiente:
+            return f"entre {anterior} y {siguiente}"
+        if siguiente:
+            return f"cerca de {siguiente}"
+        return ""
+
+    def a_dict(self, tren: Tren) -> dict:
+        posicion = tren.posicion
+        datos = {
+            "id": tren.id, "numero": tren.numero, "titulo": self.titulo(tren),
+            "categoria": tren.categoria.value, "categoria_texto": tren.categoria.texto, "producto": tren.producto,
+            "lat": posicion.lat if posicion else None, "lon": posicion.lon if posicion else None,
+            "rumbo": tren.rumbo, "velocidad_kmh": tren.velocidad_kmh, "estado": self.estado_de(tren).value,
+            "segundos_parado": round(tren.segundos_parado(self.actualizado_en or datetime.now())),
+            "retraso_min": tren.retraso_min,
+            "estacion_anterior": self.nombre_estacion(tren.estacion_anterior),
+            "estacion_siguiente": self.nombre_estacion(tren.estacion_siguiente),
+            "hora_llegada_siguiente": tren.hora_llegada_siguiente.isoformat() if tren.hora_llegada_siguiente else None,
+            "material": tren.material, "accesible": tren.accesible,
+            "actualizado": posicion.momento.isoformat(timespec="seconds") if posicion else None,
+        }
+        if isinstance(tren, TrenVisor):
+            datos.update({"origen": self.nombre_estacion(tren.origen), "destino": self.nombre_estacion(tren.destino),
+                          "linea": None, "color": None, "via": None})
+        else:
+            linea = tren.linea or {}
+            datos.update({"origen": None, "destino": linea.get("descripcion"), "linea": tren.nombre_linea,
+                          "color": linea.get("color"), "nucleo": linea.get("nucleo"), "via": tren.via,
+                          "estado_gtfs": tren.estado_gtfs})
+        return datos
+
+    def listar(self, categoria: Optional[str] = None, estado: Optional[str] = None, texto: Optional[str] = None,
+               retraso_min: Optional[int] = None) -> List[dict]:
+        lista = []
+        buscado = (texto or "").lower()
+        for tren in list(self.trenes.values()):
+            datos = self.a_dict(tren)
+            if categoria and datos["categoria"] != categoria:
+                continue
+            if estado and datos["estado"] != estado:
+                continue
+            if retraso_min is not None and (datos["retraso_min"] or 0) < retraso_min:
+                continue
+            if buscado and not any(buscado in str(datos.get(c) or "").lower() for c in ("numero", "titulo", "origen", "destino", "estacion_siguiente", "linea")):
+                continue
+            lista.append(datos)
+        return sorted(lista, key=lambda d: (-(d["retraso_min"] or 0), d["numero"]))
+
+    def recorrido(self, tren: Tren) -> Tuple[List[dict], List[List[float]]]:
+        if not isinstance(tren, TrenVisor):
+            return [], []
+        datos = self.recorridos.get(tren.numero, {})
+        paradas = datos.get("estaciones", [])
+        codigos = [p.get("p") for p in paradas]
+        indice_siguiente = codigos.index(tren.estacion_siguiente) if tren.estacion_siguiente in codigos else len(codigos)
+        retraso = tren.retraso_min or 0
+        lista = []
+        for i, parada in enumerate(paradas):
+            pasada = i < indice_siguiente
+            lista.append({
+                "codigo": parada.get("p"), "nombre": self.nombre_estacion(parada.get("p")),
+                "llegada": parada.get("h"), "salida": parada.get("hs"),
+                "estimada": None if pasada else self.sumar(parada.get("h") or parada.get("hs"), retraso),
+                "pasada": pasada,
+            })
+        secuencia = [[p["lat"], p["lon"]] for p in datos.get("secuencia", []) if p.get("lat") is not None]
+        return lista, secuencia
+
+    @staticmethod
+    def sumar(hora: Optional[str], minutos: int) -> Optional[str]:
+        if not hora:
+            return None
+        base = datetime.strptime(hora, "%H:%M") + timedelta(minutes=minutos)
+        return base.strftime("%H:%M")
+
+    def detalle(self, id_tren: str) -> Optional[dict]:
+        tren = self.trenes.get(id_tren)
+        if tren is None:
+            return None
+        datos = self.a_dict(tren)
+        paradas, secuencia = self.recorrido(tren)
+        datos.update({
+            "recorrido": paradas, "trazado": secuencia,
+            "historial": [[p.lat, p.lon] for p in list(tren.historial)],
+        })
+        return datos
+
+    def paso_por_estacion(self, codigo: str) -> List[dict]:
+        resultado = []
+        for tren in list(self.trenes.values()):
+            if not isinstance(tren, TrenVisor):
+                continue
+            paradas, _ = self.recorrido(tren)
+            for parada in paradas:
+                if parada["codigo"] == codigo and not parada["pasada"]:
+                    resultado.append({"tren": self.a_dict(tren), "programada": parada["llegada"] or parada["salida"], "estimada": parada["estimada"]})
+        return sorted(resultado, key=lambda r: r["estimada"] or "99:99")
+
+    def estadisticas(self) -> dict:
+        datos = [self.a_dict(t) for t in list(self.trenes.values())]
+        con_retraso = [max(0, d["retraso_min"]) for d in datos if d["retraso_min"] is not None]
+        por_categoria = {c.value: sum(d["categoria"] == c.value for d in datos) for c in Categoria}
+        por_estado = {e.value: sum(d["estado"] == e.value for d in datos) for e in EstadoTren}
+        return {
+            "total": len(datos), "por_categoria": por_categoria, "por_estado": por_estado,
+            "retraso_medio": round(sum(con_retraso) / len(con_retraso), 1) if con_retraso else 0.0,
+            "puntualidad": round(100 * sum(r <= 5 for r in con_retraso) / len(con_retraso), 1) if con_retraso else 100.0,
+            "retraso_grave": sum(r >= 30 for r in con_retraso),
+            "avisos_renfe": len(self.avisos),
+            "actualizado": self.actualizado_en.isoformat(timespec="seconds") if self.actualizado_en else None,
+            "modo": self.lector.modo,
+        }

@@ -1,0 +1,51 @@
+from fastapi import Depends, HTTPException
+
+from comun.aplicacion import crear_aplicacion
+from comun.seguridad import UsuarioToken, crear_token, solo_supervisor, usuario_actual
+from usuarios.schemas.usuario import Credenciales, Token, UsuarioCreate, UsuarioRead
+from usuarios.services.usuarios_service import UsuariosService
+
+app = crear_aplicacion("Usuarios", "Alta de operadores y supervisores e inicio de sesión con JWT.")
+
+servicio = UsuariosService(con_datos_demo=True)
+
+
+def get_servicio() -> UsuariosService:
+    return servicio
+
+
+@app.post("/auth/login", response_model=Token, tags=["auth"])
+def login(credenciales: Credenciales, usuarios: UsuariosService = Depends(get_servicio)):
+    usuario = usuarios.autenticar(credenciales.email, credenciales.password)
+    if usuario is None:
+        raise HTTPException(401, "Email o contraseña incorrectos")
+    return Token(access_token=crear_token(usuario.id, usuario.nombre, usuario.rol), rol=usuario.rol, nombre=usuario.nombre)
+
+
+@app.get("/usuarios/me", response_model=UsuarioRead, tags=["usuarios"])
+def mi_perfil(actual: UsuarioToken = Depends(usuario_actual), usuarios: UsuariosService = Depends(get_servicio)):
+    usuario = usuarios.obtener(actual.id)
+    if usuario is None:
+        raise HTTPException(404, "Usuario no encontrado")
+    return usuario
+
+
+@app.get("/usuarios", response_model=list[UsuarioRead], tags=["usuarios"])
+def lista_usuarios(_: UsuarioToken = Depends(solo_supervisor), usuarios: UsuariosService = Depends(get_servicio)):
+    return usuarios.listar()
+
+
+@app.post("/usuarios", response_model=UsuarioRead, status_code=201, tags=["usuarios"])
+def alta_usuario(datos: UsuarioCreate, _: UsuarioToken = Depends(solo_supervisor), usuarios: UsuariosService = Depends(get_servicio)):
+    try:
+        return usuarios.registrar(datos.tipo, datos.nombre, datos.email, datos.password, datos.turno)
+    except ValueError as error:
+        raise HTTPException(409, str(error))
+
+
+@app.delete("/usuarios/{usuario_id}", response_model=UsuarioRead, tags=["usuarios"])
+def baja_usuario(usuario_id: str, _: UsuarioToken = Depends(solo_supervisor), usuarios: UsuariosService = Depends(get_servicio)):
+    try:
+        return usuarios.desactivar(usuario_id)
+    except KeyError:
+        raise HTTPException(404, "Usuario no encontrado")

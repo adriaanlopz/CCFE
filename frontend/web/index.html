@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrenOps · Red ferroviaria en tiempo real</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+
+<section id="acceso" class="acceso">
+  <div class="acceso-marca">
+    <div class="logo"><span data-icono="tren"></span></div>
+    <h1>TrenOps</h1>
+    <p>Centro de control de la red ferroviaria española</p>
+    <p class="suave">Trenes de Renfe en tiempo real · Alta Velocidad, Larga y Media Distancia y Cercanías</p>
+  </div>
+  <form id="formulario-acceso" class="acceso-caja" autocomplete="on">
+    <h2>Acceso</h2>
+    <label for="email">Usuario</label>
+    <input id="email" type="email" autocomplete="username" placeholder="adrian.operador@trenops.es" required>
+    <label for="password">Contraseña</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button type="submit" class="boton primario ancho">Entrar</button>
+    <div id="mensaje-acceso" class="error"></div>
+    <div class="acceso-rapido">
+      <span class="suave">Acceso rápido</span>
+      <div id="usuarios-rapidos"></div>
+    </div>
+  </form>
+</section>
+
+<div id="aplicacion" class="aplicacion" hidden>
+  <header class="cabecera">
+    <div class="marca"><span class="logo pequeno"><span data-icono="tren"></span></span><div><b>TrenOps</b><small>Red ferroviaria · ES</small></div></div>
+    <div class="reloj"><span id="punto-vivo" class="punto-vivo"></span><div id="reloj-hora">--:--:--</div><small id="reloj-estado"></small></div>
+    <div id="indicadores" class="indicadores"></div>
+    <button id="boton-alertas" class="boton-icono" title="Alertas" aria-label="Alertas"><span data-icono="campana"></span><span id="contador-alertas" class="contador" hidden></span></button>
+    <div class="usuario"><span id="usuario-nombre"></span><small id="usuario-rol"></small><button id="salir" class="boton fantasma">Salir</button></div>
+  </header>
+  <nav class="navegacion" id="navegacion">
+    <a href="#mapa" data-vista="mapa"><span data-icono="mapa"></span>Mapa</a>
+    <a href="#trenes" data-vista="trenes"><span data-icono="lista"></span>Trenes</a>
+    <a href="#estaciones" data-vista="estaciones"><span data-icono="estacion"></span>Estaciones</a>
+    <a href="#alertas" data-vista="alertas"><span data-icono="aviso"></span>Alertas</a>
+    <a href="#fuentes" data-vista="fuentes"><span data-icono="datos"></span>Fuentes</a>
+  </nav>
+  <main id="vista" class="vista"></main>
+  <aside id="panel-alertas" class="panel-lateral" hidden>
+    <div class="panel-cabecera"><h3>Alertas</h3><div><button id="leer-alertas" class="boton fantasma">Marcar leídas</button><button class="boton-icono" data-cerrar="panel-alertas" aria-label="Cerrar"><span data-icono="cerrar"></span></button></div></div>
+    <div id="lista-alertas" class="lista-alertas"></div>
+  </aside>
+  <aside id="panel-detalle" class="panel-lateral ancho" hidden>
+    <div class="panel-cabecera"><h3 id="detalle-titulo">Tren</h3><button class="boton-icono" data-cerrar="panel-detalle" aria-label="Cerrar"><span data-icono="cerrar"></span></button></div>
+    <div id="detalle-cuerpo"></div>
+  </aside>
+  <div id="avisos" class="avisos"></div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

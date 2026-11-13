@@ -1,0 +1,78 @@
+import hashlib
+import hmac
+import os
+import secrets
+from datetime import datetime, timedelta, timezone
+
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel
+
+CLAVE_JWT = os.getenv("JWT_SECRET", "trenops-clave-solo-para-desarrollo")
+ALGORITMO_JWT = "HS256"
+MINUTOS_VALIDEZ = int(os.getenv("JWT_MINUTOS", "60"))
+ITERACIONES_HASH = 200_000
+
+esquema_bearer = HTTPBearer(auto_error=False)
+
+
+class UsuarioToken(BaseModel):
+    id: str
+    nombre: str
+    rol: str
+    token: str
+
+    @property
+    def es_supervisor(self) -> bool:
+        return self.rol == "supervisor"
+
+
+def cifrar_password(password: str) -> str:
+    sal = secrets.token_hex(16)
+    resumen = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(sal), ITERACIONES_HASH)
+    return f"{sal}${resumen.hex()}"
+
+
+def comprobar_password(password: str, guardado: str) -> bool:
+    sal, resumen = guardado.split("$")
+    calculado = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(sal), ITERACIONES_HASH)
+    return hmac.compare_digest(calculado.hex(), resumen)
+
+
+def crear_token(usuario_id: str, nombre: str, rol: str, minutos: int = MINUTOS_VALIDEZ) -> str:
+    ahora = datetime.now(timezone.utc)
+    datos = {"sub": usuario_id, "nombre": nombre, "rol": rol, "iat": ahora, "exp": ahora + timedelta(minutes=minutos)}
+    return jwt.encode(datos, CLAVE_JWT, algorithm=ALGORITMO_JWT)
+
+
+def token_servicio(nombre: str) -> str:
+    return crear_token(f"servicio-{nombre}", f"Servicio {nombre}", "servicio", minutos=5)
+
+
+def leer_token(token: str) -> UsuarioToken:
+    try:
+        datos = jwt.decode(token, CLAVE_JWT, algorithms=[ALGORITMO_JWT])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "El token ha caducado", {"WWW-Authenticate": "Bearer"})
+    except jwt.InvalidTokenError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token no válido", {"WWW-Authenticate": "Bearer"})
+    return UsuarioToken(id=datos["sub"], nombre=datos["nombre"], rol=datos["rol"], token=token)
+
+
+def usuario_actual(credenciales: HTTPAuthorizationCredentials | None = Depends(esquema_bearer)) -> UsuarioToken:
+    if credenciales is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Falta el token", {"WWW-Authenticate": "Bearer"})
+    return leer_token(credenciales.credentials)
+
+
+def solo_supervisor(usuario: UsuarioToken = Depends(usuario_actual)) -> UsuarioToken:
+    if not usuario.es_supervisor:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo un supervisor puede hacer esta operación")
+    return usuario
+
+
+def supervisor_o_servicio(usuario: UsuarioToken = Depends(usuario_actual)) -> UsuarioToken:
+    if usuario.rol not in ("supervisor", "servicio"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo un supervisor u otro servicio puede hacer esta operación")
+    return usuario

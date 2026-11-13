@@ -1,0 +1,176 @@
+{
+ "header": {
+  "gtfsRealtimeVersion": "2.0",
+  "timestamp": "1794611343"
+ },
+ "entity": [
+  {
+   "id": "AVISO_525129",
+   "alert": {
+    "activePeriod": [
+     {
+      "start": "1794219780"
+     }
+    ],
+    "informedEntity": [
+     {
+      "routeId": "10T0017C5"
+     },
+     {
+      "routeId": "10T0018C5"
+     },
+     {
+      "routeId": "10T0035C5"
+     },
+     {
+      "routeId": "10T0047C5"
+     },
+     {
+      "routeId": "10T0048C5"
+     }
+    ],
+    "descriptionText": {
+     "translation": [
+      {
+       "text": "#MadC5 Por obras de mejora en la infraestructura, los días 14, 15, 21 y 22 de noviembre, entre las 00:30h y las 08:30h, los trenes de la línea C-5 circularán con frecuencias de paso modificadas. Se recomienda consultar los horarios antes de viajar.",
+       "language": "es"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "AVISO_483553",
+   "alert": {
+    "activePeriod": [
+     {
+      "start": "1774611420"
+     }
+    ],
+    "informedEntity": [
+     {
+      "routeId": "10T0026C9"
+     },
+     {
+      "routeId": "10T0113C9"
+     },
+     {
+      "routeId": "10T0025C9"
+     },
+     {
+      "routeId": "10T0112C9"
+     }
+    ],
+    "descriptionText": {
+     "translation": [
+      {
+       "text": "#MadC9 Por obras de reforma integral en la línea C-9, se encuentra suspendido el servicio de trenes entre las estaciones de Cercedilla-Puerto de Navacerrada-Los Cotos. Se ha establecido un servicio especial de autobuses con reserva de plaza.",
+       "language": "es"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "AVISO_467462",
+   "alert": {
+    "activePeriod": [
+     {
+      "start": "1765528080"
+     }
+    ],
+    "informedEntity": [
+     {
+      "routeId": "10T0026C9"
+     },
+     {
+      "routeId": "10T0113C9"
+     },
+     {
+      "routeId": "10T0025C9"
+     },
+     {
+      "routeId": "10T0112C9"
+     }
+    ],
+    "descriptionText": {
+     "translation": [
+      {
+       "text": "#MadC9 Debido a las obras que se están realizando en la línea C-9, los aseos públicos de la estación de Cercedilla permanecen temporalmente inoperativos. ",
+       "language": "es"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "INFO_526077",
+   "alert": {
+    "activePeriod": [
+     {
+      "start": "1794602220"
+     }
+    ],
+    "informedEntity": [
+     {
+      "stopId": "10007"
+     }
+    ],
+    "descriptionText": {
+     "translation": [
+      {
+       "text": "Ascensores de la estación Majadahonda, con acceso a las vías 1 y 2 sentido Príncipe Pío-Chamartín y sentido Villalba-Alcalá de Henares, se encuentran fuera de servicio.",
+       "language": "es"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "INFO_525966",
+   "alert": {
+    "activePeriod": [
+     {
+      "start": "1794560820"
+     }
+    ],
+    "informedEntity": [
+     {
+      "stopId": "35605"
+     }
+    ],
+    "descriptionText": {
+     "translation": [
+      {
+       "text": "Ascensor de la estación de Alcorcón, con acceso a vía 2 sentido Móstoles-El Soto, se encuentra fuera de servicio.",
+       "language": "es"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "INFO_525804",
+   "alert": {
+    "activePeriod": [
+     {
+      "start": "1794501600"
+     }
+    ],
+    "informedEntity": [
+     {
+      "stopId": "60101"
+     }
+    ],
+    "descriptionText": {
+     "translation": [
+      {
+       "text": "Ascensor de la estación de San Cristóbal Industrial, con acceso a vía 2, sentido Aranjuez, se encuentra fuera de servicio. ",
+       "language": "es"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}
