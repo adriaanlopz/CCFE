@@ -41,15 +41,3 @@ flowchart LR
     T --> R
     T --> A
 ```
-
-Python 3.12 · FastAPI · JWT · Docker Compose · nginx · Leaflet · pytest
-
-## Más información
-
-| Documento | Contenido |
-|---|---|
-| [Guía de uso](docs/guia-de-uso.md) | Cómo arrancarlo y qué probar |
-| [Arquitectura](docs/arquitectura.md) | Servicios, API y cómo se mueven los trenes |
-| [Fuentes de datos](docs/fuentes-de-datos.md) | Qué publica Renfe y cómo se usa |
-
-Datos de Renfe (CC BY 4.0). Mapas de Esri, IGN (CC BY 4.0), OpenStreetMap y OpenRailwayMap. Proyecto educativo.
