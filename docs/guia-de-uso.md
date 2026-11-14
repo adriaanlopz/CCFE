@@ -36,7 +36,7 @@ La primera vez, el servicio de red descarga los horarios de Renfe (unos 16 MB). 
 
 ## 3. Entrar
 
-En la pantalla de acceso pulsa **Adrián · supervisor** o **Adrián · operador** y luego **Entrar**.
+En la portada pulsa **Entrar** (arriba a la derecha) o **Entrar al centro de control**. En la ventana que se abre, pulsa **Adrián · supervisor** o **Adrián · operador**.
 
 | Rol | Qué puede hacer |
 |---|---|
@@ -47,13 +47,14 @@ En la pantalla de acceso pulsa **Adrián · supervisor** o **Adrián · operador
 
 | Pantalla | Qué probar |
 |---|---|
-| Mapa | Las flechas son trenes en marcha (apuntan hacia donde van) y los puntos, trenes parados; un aro rojo es un tren parado en vía y un punto naranja, retraso de 15 min o más. Pulsa el botón de **capas** (arriba a la derecha) para cambiar entre mapa oscuro, claro, mapa del IGN y satélite, y para activar las vías reales o las estaciones. Escribe en el buscador (o pulsa `/`) un número de tren, una línea (C4) o una estación. Haz doble clic en un tipo de tren o estado para dejar solo ese. |
+| Portada | Antes de entrar verás el mapa de España con los trenes moviéndose y las cifras del momento. **Cómo funciona** explica el sistema en tres pasos (útil para presentarlo). Pulsa **Entrar al centro de control**. |
+| Mapa | Cada tren es una silueta de tren de su color que apunta hacia donde va. Si está en marcha deja una estela por la que corren destellos; si está parado, no. Un aro rojo que late es un tren parado en vía y un punto naranja, retraso de 15 min o más. Acércate a una ciudad para ver los trenes a escala, con sus coches. Pulsa el botón de **capas** (arriba a la derecha) para cambiar entre mapa oscuro, claro, mapa del IGN y satélite, y para activar las vías reales o las estaciones. Escribe en el buscador (o pulsa `/`) un número de tren, una línea (C4) o una estación. Haz doble clic en un tipo de tren o estado para dejar solo ese. |
 | Seguir un tren | Pulsa un tren y luego **Seguir en el mapa**: la cámara lo acompaña y el resto se atenúa. Entre lecturas de Renfe el tren sigue avanzando con su velocidad, así que se mueve de forma continua. Si arrastras el mapa, deja de seguirlo; la barra de abajo permite volver a seguirlo. |
 | Ficha del tren | Mira la barra de progreso del viaje y la línea de tiempo: paradas ya pasadas en gris, la siguiente con un pulso y la hora estimada en naranja (con la programada tachada) si va con retraso. |
 | Trenes | Ordena por retraso, filtra por tipo o estado y pulsa una fila para abrir la ficha. |
-| Estaciones | Busca "Atocha", "Sants" o "Irun" y mira qué trenes van a pasar y con cuánto retraso. |
+| Estaciones | Busca una estación en el buscador del mapa (por ejemplo "Irun") o activa la capa **Estaciones** y pulsa una: se abre su ficha con los próximos trenes y su retraso. |
 | Alertas | Pestaña **Detectadas por TrenOps** para las alertas propias y **Avisos oficiales de Renfe** para las incidencias de Cercanías. La campana de arriba cuenta las no leídas. |
-| Fuentes | Comprueba que las cinco fuentes están en **Funcionando**, su latencia y el historial de lecturas (cada barra es una lectura; roja si falló). Como supervisor, pulsa **Leer ahora**. |
+| Fuentes | Cada tarjeta explica qué es la fuente y para qué se usa. Comprueba que las cinco están en **Funcionando**; el historial tiene una barra por lectura (más alta = Renfe tardó más; roja = falló). Abajo hay un glosario. Como supervisor, pulsa **Leer ahora**. |
 
 ## 5. Qué esperar según la hora
 

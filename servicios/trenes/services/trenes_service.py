@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
 from comun.clientes import ServicioNoDisponible
-from comun.geo import distancia_m
+from comun.geo import distancia_m, rumbo
 from trenes.models.producto import Categoria
 from trenes.models.tren import METROS_CERCA_ESTACION, EstadoTren, Tren, TrenCercanias, TrenVisor
 from trenes.services.fuentes import LectorFuentes
@@ -13,6 +13,7 @@ log = logging.getLogger("trenops.trenes")
 UMBRALES_RETRASO = ((60, "critica"), (30, "aviso"))
 SEGUNDOS_AVISO_PARADO_VIA = 300
 MINUTOS_OLVIDO = 15
+PUNTOS_ESTELA = 8
 PATRON_RUTA = re.compile(r"^(?P<nucleo>\d{2})T\d{4}(?P<linea>.+)$")
 
 
@@ -297,13 +298,48 @@ class TrenesService:
             return f"cerca de {siguiente}"
         return ""
 
+    def rumbo_de(self, tren: Tren) -> Optional[float]:
+        if tren.rumbo is not None:
+            return tren.rumbo
+        posicion, estacion = tren.posicion, self.estaciones.get(tren.estacion_siguiente or "")
+        if posicion is None or not estacion or estacion.get("lat") is None:
+            return None
+        if distancia_m(posicion.lat, posicion.lon, estacion["lat"], estacion["lon"]) < 80:
+            return None
+        return round(rumbo(posicion.lat, posicion.lon, estacion["lat"], estacion["lon"]))
+
+    @staticmethod
+    def estela(tren: Tren) -> List[List[float]]:
+        puntos = list(tren.historial)[-PUNTOS_ESTELA:]
+        if len(puntos) < 2 or puntos[0].distancia_a(puntos[-1]) < 40:
+            return []
+        return [[round(p.lat, 5), round(p.lon, 5)] for p in puntos]
+
+    def publico(self) -> dict:
+        estadisticas = self.estadisticas()
+        trenes = []
+        for tren in list(self.trenes.values()):
+            posicion = tren.posicion
+            if posicion is None:
+                continue
+            trenes.append({
+                "id": tren.id, "categoria": tren.categoria.value,
+                "color": (tren.linea or {}).get("color") if isinstance(tren, TrenCercanias) else None,
+                "lat": posicion.lat, "lon": posicion.lon, "rumbo": self.rumbo_de(tren), "velocidad_kmh": tren.velocidad_kmh,
+                "estado": self.estado_de(tren).value, "actualizado": posicion.momento.isoformat(timespec="seconds"),
+                "estela": self.estela(tren), "numero": tren.numero, "material": tren.material,
+            })
+        claves = ("total", "por_categoria", "por_estado", "puntualidad", "retraso_medio", "actualizado", "modo")
+        return {**{c: estadisticas[c] for c in claves}, "trenes": trenes}
+
     def a_dict(self, tren: Tren) -> dict:
         posicion = tren.posicion
         datos = {
             "id": tren.id, "numero": tren.numero, "titulo": self.titulo(tren),
             "categoria": tren.categoria.value, "categoria_texto": tren.categoria.texto, "producto": tren.producto,
             "lat": posicion.lat if posicion else None, "lon": posicion.lon if posicion else None,
-            "rumbo": tren.rumbo, "velocidad_kmh": tren.velocidad_kmh, "estado": self.estado_de(tren).value,
+            "rumbo": self.rumbo_de(tren), "velocidad_kmh": tren.velocidad_kmh, "estado": self.estado_de(tren).value,
+            "estela": self.estela(tren),
             "segundos_parado": round(tren.segundos_parado(self.actualizado_en or datetime.now())),
             "retraso_min": tren.retraso_min,
             "estacion_anterior": self.nombre_estacion(tren.estacion_anterior),

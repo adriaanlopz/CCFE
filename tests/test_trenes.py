@@ -204,3 +204,21 @@ def test_cercanias_llevan_su_trazado(entorno):
     servicio, _ = entorno
     assert servicio.a_dict(servicio.trenes["cer-22358"])["forma"].startswith("20_C3")
     assert servicio.a_dict(servicio.trenes["ld-04167"])["forma"] is None
+
+
+def test_rumbo_hacia_la_siguiente_estacion_y_estela(entorno):
+    servicio, _ = entorno
+    alvia = servicio.trenes["ld-04167"]
+    datos = servicio.a_dict(alvia)
+    assert alvia.rumbo is None and datos["rumbo"] is not None and 0 <= datos["rumbo"] < 360
+    assert datos["estela"] == []
+    for i in range(1, 4):
+        alvia.registrar_posicion(43.32 + i * 0.002, -1.97, AHORA + timedelta(seconds=20 * i))
+    assert len(servicio.a_dict(alvia)["estela"]) == 4
+
+
+def test_resumen_publico_sin_token(http_api):
+    datos = http_api.get("/publico").json()
+    assert datos["total"] == 17 and len(datos["trenes"]) == 17
+    assert {"lat", "lon", "rumbo", "categoria", "estado"} <= set(datos["trenes"][0])
+    assert "titulo" not in datos["trenes"][0]

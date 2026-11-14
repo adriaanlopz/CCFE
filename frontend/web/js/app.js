@@ -1,14 +1,14 @@
 import { api, cerrarSesion, entrar, onCaducada, sesion } from "./api.js";
 import { acciones, estado } from "./estado.js";
+import { desmontarPortada, montarPortada } from "./portada.js";
 import { animarNumero, avisar, esc, hace, pintarIconos } from "./util.js";
 import * as alertas from "./vistas/alertas.js";
 import * as detalle from "./vistas/detalle.js";
-import * as estaciones from "./vistas/estaciones.js";
 import * as fuentes from "./vistas/fuentes.js";
 import * as mapa from "./vistas/mapa.js";
 import * as trenes from "./vistas/trenes.js";
 
-const VISTAS = { mapa, trenes, estaciones, alertas, fuentes };
+const VISTAS = { mapa, trenes, alertas, fuentes };
 const RAPIDOS = [["adrian.operador@trenops.es", "operador123", "Adrián · operador"], ["adrian.supervisor@trenops.es", "supervisor123", "Adrián · supervisor"]];
 const INTERVALO_MS = 10000;
 const KPIS = [
@@ -31,7 +31,19 @@ function mostrarAcceso() {
   clearInterval(reloj);
   mapa.desmontar();
   $("aplicacion").hidden = true;
+  $("portada").hidden = false;
+  history.replaceState(null, "", location.pathname);
+  montarPortada(abrirAcceso);
+}
+
+function abrirAcceso() {
   $("acceso").hidden = false;
+  $("mensaje-acceso").textContent = "";
+  setTimeout(() => $("email").focus(), 50);
+}
+
+function cerrarAcceso() {
+  $("acceso").hidden = true;
 }
 
 function prepararAcceso() {
@@ -63,6 +75,8 @@ async function iniciar(usuario) {
   estado.usuario = usuario;
   vistas = null;
   $("acceso").hidden = true;
+  $("portada").hidden = true;
+  desmontarPortada();
   $("aplicacion").hidden = false;
   $("usuario-nombre").textContent = usuario.nombre;
   $("usuario-rol").textContent = usuario.rol;
@@ -169,6 +183,7 @@ function pintarAlertas() {
 }
 
 function cambiarVista() {
+  if (!estado.usuario) return;
   const nombre = (location.hash || "#mapa").slice(1);
   const nueva = VISTAS[nombre] ? nombre : "mapa";
   if (estado.vista === "mapa" && nueva !== "mapa") mapa.desmontar();
@@ -203,14 +218,8 @@ function cerrarDetalle() {
   if (estado.vista === "mapa") mapa.actualizar();
 }
 
-function irAEstacion(estacion) {
-  estado.estacionSeleccionada = estacion;
-  location.hash = "#estaciones";
-}
-
 acciones.refrescar = refrescar;
 acciones.abrirDetalle = abrirDetalle;
-acciones.irAEstacion = irAEstacion;
 
 pintarIconos();
 window.addEventListener("hashchange", cambiarVista);
@@ -231,7 +240,12 @@ document.addEventListener("click", (e) => {
   if (cerrar.dataset.cerrar === "panel-detalle") cerrarDetalle();
   else $(cerrar.dataset.cerrar).hidden = true;
 });
+document.querySelectorAll("[data-entrar]").forEach((b) => { b.onclick = abrirAcceso; });
+document.querySelectorAll("[data-ir]").forEach((b) => { b.onclick = () => $(b.dataset.ir).scrollIntoView({ behavior: "smooth" }); });
+$("cerrar-acceso").onclick = cerrarAcceso;
+$("acceso").onclick = (e) => { if (e.target === $("acceso")) cerrarAcceso(); };
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("acceso").hidden) cerrarAcceso();
   if (e.key === "Escape") {
     $("panel-alertas").hidden = true;
     if (!$("panel-detalle").hidden) cerrarDetalle();

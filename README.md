@@ -4,29 +4,30 @@ Centro de control de la red ferroviaria española en tiempo real. Un mapa con to
 
 Es la versión ferroviaria de FlightOps: la misma arquitectura de microservicios en Python y el mismo panel, pero con datos reales que se leen cada 15 segundos y trenes que se mueven de forma continua en el mapa.
 
-![Mapa de TrenOps](docs/capturas/mapa.png)
+![Portada de TrenOps](docs/capturas/portada.png)
 
 ## Qué hace
 
 | Pantalla | Qué se ve |
 |---|---|
-| Mapa | Todos los trenes sobre la red ferroviaria dibujada como un plano de metro (Alta Velocidad, Larga y Media Distancia y cada línea de Cercanías con su color oficial). Los trenes en marcha son flechas que apuntan hacia donde van y avanzan de forma continua entre lecturas; los parados son puntos. Cuatro tipos de mapa (oscuro, claro, mapa del IGN y satélite), buscador de trenes y estaciones, filtros por tipo y estado y modo **Seguir** para que la cámara acompañe a un tren. |
+| Portada | Antes de entrar: el mapa de España con la red y los trenes reales moviéndose de fondo, cifras en directo (trenes, en marcha, puntualidad), una explicación de cómo funciona y de dónde salen los datos, y el acceso al centro de control |
+| Mapa | Todos los trenes sobre la red ferroviaria dibujada como un plano de metro (Alta Velocidad, Larga y Media Distancia y cada línea de Cercanías con su color oficial). Cada tren se dibuja como un tren visto desde arriba, con morro, cabina y coches a su longitud real cuando acercas el mapa, y deja una estela por la que corren destellos mientras está en marcha. Entre lecturas avanza con su velocidad real. Cuatro tipos de mapa (oscuro, claro, mapa del IGN y satélite), buscador de trenes y estaciones, filtros por tipo y estado, ficha de cada estación con sus próximos trenes y modo **Seguir** para que la cámara acompañe a un tren. |
 | Trenes | Tabla con todos los trenes: número, producto (AVE, Alvia, Avant, MD, Cercanías C1...), recorrido, siguiente parada, estado, velocidad estimada y retraso. |
 | Ficha del tren | Recorrido completo con horas programadas y estimadas, paradas ya pasadas, material, accesibilidad y trazado sobre el mapa. Botón para seguir al tren. |
-| Estaciones | Buscador de las 1.505 estaciones y los trenes que van a pasar por cada una con su hora estimada. |
 | Alertas | Alertas propias (retrasos graves, trenes parados en vía, fuentes caídas) y avisos oficiales de Renfe Cercanías. |
-| Fuentes | Estado de cada fuente de Renfe con su latencia, su porcentaje de éxito y el historial de las últimas 40 lecturas, salud de los cuatro servicios y datos de los horarios cargados. El supervisor puede forzar una lectura o recargar los horarios. |
+| Fuentes | Explica en lenguaje claro qué es cada fuente de Renfe y para qué la usa TrenOps, y muestra si funciona: datos recibidos, tiempo de respuesta, porcentaje de lecturas correctas y el historial de las últimas 40 lecturas. Incluye el estado de los cuatro servicios y un glosario (GTFS, GTFS-RT...). El supervisor puede forzar una lectura o recargar los horarios. |
 
-| Mapa claro | Mapa del IGN | Fuentes |
+| Mapa | Mapa claro | Fuentes |
 |---|---|---|
-| ![Mapa claro](docs/capturas/mapa-claro.png) | ![Mapa del IGN](docs/capturas/mapa-ign.png) | ![Fuentes](docs/capturas/fuentes.png) |
+| ![Mapa](docs/capturas/mapa.png) | ![Mapa claro](docs/capturas/mapa-claro.png) | ![Fuentes](docs/capturas/fuentes.png) |
 
 ## El mapa
 
 | Elemento | Cómo funciona |
 |---|---|
 | Red de líneas | El servicio de red la construye al arrancar: para AV, LD y MD une las estaciones consecutivas de todos los viajes del GTFS y quita los atajos de los trenes que no paran; para Cercanías usa los trazados reales (shapes) de cada línea |
-| Trenes | Se dibujan en un lienzo propio (canvas), así que caben miles sin que el navegador se resienta |
+| Trenes | Se dibujan en un lienzo propio (canvas), así que caben miles sin que el navegador se resienta. De lejos son pequeñas siluetas de tren con estela; de cerca, trenes a escala real (unos 200 m un AVE, 100 m un Cercanías, el doble si va en doble composición) con morro, cabina y coches |
+| Estela | Cada tren guarda su camino de los últimos 90 s; por ella corren destellos a una velocidad proporcional a la del tren, para que se vea que avanza aunque desde tan arriba el movimiento sea lento |
 | Movimiento continuo | Entre dos lecturas de Renfe cada tren avanza con su velocidad y su rumbo; si es el tren elegido, avanza por su propia vía. Cuando llega la posición real, se corrige con suavidad |
 | Seguir un tren | La cámara se centra en el tren en cada fotograma y el resto se atenúa; arrastrar el mapa deja de seguirlo |
 | Tipos de mapa | Oscuro y claro (Esri), mapa gráfico del Instituto Geográfico Nacional y satélite (Esri). Si un proveedor falla, cambia solo a OpenStreetMap |
@@ -132,7 +133,7 @@ python -m venv .venv
 .venv/Scripts/python -m pytest
 ```
 
-Las 37 pruebas usan datos grabados en `tests/fixtures`, así que no necesitan internet. GitHub Actions las pasa en cada push junto con la comprobación de sintaxis del panel y la construcción de las imágenes.
+Las 39 pruebas usan datos grabados en `tests/fixtures`, así que no necesitan internet. GitHub Actions las pasa en cada push junto con la comprobación de sintaxis del panel y la construcción de las imágenes.
 
 ## Estructura
 

@@ -75,6 +75,11 @@ def estadisticas(_: UsuarioToken = Depends(usuario_actual), trenes: TrenesServic
     return trenes.estadisticas()
 
 
+@app.get("/publico", tags=["público"])
+def publico(trenes: TrenesService = Depends(get_servicio)):
+    return trenes.publico()
+
+
 @app.get("/fuentes", tags=["operación"])
 def fuentes(_: UsuarioToken = Depends(usuario_actual), trenes: TrenesService = Depends(get_servicio)):
     return {"modo": trenes.lector.modo, "intervalo_s": INTERVALO, "ciclos": trenes.ciclos,

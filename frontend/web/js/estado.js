@@ -10,7 +10,6 @@ export const estado = {
   detalleId: null,
   detalle: null,
   seguir: false,
-  estacionSeleccionada: null,
   ultimaLectura: 0,
   filtros: { categorias: new Set(["av", "ld", "md", "cercanias"]), estados: new Set(["en_marcha", "parado_estacion", "parado_via", "sin_senal"]), texto: "", soloRetraso: false },
   capas: preferencia("capas", { base: "oscuro", red: true, vias: false, estaciones: false, nombres: true, atenuar: true }),
@@ -19,7 +18,6 @@ export const estado = {
 export const acciones = {
   refrescar: async () => {},
   abrirDetalle: () => {},
-  irAEstacion: () => {},
   seguir: () => {},
 };
 

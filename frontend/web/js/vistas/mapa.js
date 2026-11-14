@@ -7,11 +7,12 @@ import { CATEGORIAS, COLORES, ESTADOS, avisar, chipCategoria, chipEstado, chipLi
 const ESPANA = [[35.9, -9.4], [43.9, 4.4]];
 const MARGEN_ESPANA = { paddingTopLeft: [320, 30], paddingBottomRight: [70, 30] };
 const ZOOM_SEGUIR = 12;
+const TREN_SVG = "M0,-7 Q2.6,-7 2.6,-3.2 L2.6,6 Q2.6,7 1.6,7 L-1.6,7 Q-2.6,7 -2.6,6 L-2.6,-3.2 Q-2.6,-7 0,-7 Z";
 const SIMBOLOS = {
-  en_marcha: '<svg viewBox="-10 -10 20 20"><path d="M0,-8 L6,6 L0,3 L-6,6 Z" fill="currentColor"/></svg>',
-  parado_estacion: '<svg viewBox="-10 -10 20 20"><circle r="5" fill="currentColor"/></svg>',
-  parado_via: '<svg viewBox="-10 -10 20 20"><circle r="4.5" fill="currentColor"/><circle r="8" fill="none" stroke="#ff5a4f" stroke-width="2"/></svg>',
-  sin_senal: '<svg viewBox="-10 -10 20 20"><circle r="4.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+  en_marcha: `<svg viewBox="-10 -10 20 20"><defs><linearGradient id="estela-ley" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="currentColor" stop-opacity="0"/><stop offset="1" stop-color="currentColor" stop-opacity=".7"/></linearGradient></defs><g transform="rotate(45)"><rect x="-1.6" y="4" width="3.2" height="8" fill="url(#estela-ley)"/><path d="${TREN_SVG}" fill="currentColor"/></g></svg>`,
+  parado_estacion: `<svg viewBox="-10 -10 20 20"><g transform="rotate(45)"><path d="${TREN_SVG}" fill="currentColor"/></g></svg>`,
+  parado_via: `<svg viewBox="-10 -10 20 20"><circle r="8.6" fill="none" stroke="#ff5a4f" stroke-width="1.8"/><g transform="rotate(45) scale(.8)"><path d="${TREN_SVG}" fill="currentColor"/></g></svg>`,
+  sin_senal: `<svg viewBox="-10 -10 20 20"><g transform="rotate(45)"><path d="${TREN_SVG}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 1.5"/></g></svg>`,
 };
 
 let mapa = null;
@@ -19,6 +20,7 @@ let fondo = null;
 let red = null;
 let vias = null;
 let estaciones = null;
+let ultimasEstaciones = [];
 let capaTrenes = null;
 let capaRecorrido = null;
 let vistaGuardada = null;
@@ -57,7 +59,7 @@ function panelCapas() {
     <h4>Capas</h4>
     ${interruptor("red", "Red ferroviaria", "Líneas por servicio, como un plano de metro")}
     ${interruptor("vias", "Vías reales", "Trazado detallado de OpenRailwayMap")}
-    ${interruptor("estaciones", "Estaciones", "Pulsa una para ver sus próximos trenes")}
+    ${interruptor("estaciones", "Estaciones", "Pulsa una para ver qué trenes van a pasar")}
     ${interruptor("nombres", "Nombres de los trenes", "Al acercarte al mapa")}
     ${interruptor("atenuar", "Resaltar el tren elegido", "Atenúa el resto al seleccionar uno")}`;
 }
@@ -115,7 +117,7 @@ export function montar(destino) {
   });
   red = new RedLineas(mapa);
   vias = new CapaVias(mapa);
-  estaciones = new CapaEstaciones(mapa, (e) => acciones.irAEstacion(e));
+  estaciones = new CapaEstaciones(mapa, (e) => fichaEstacion(e));
   capaRecorrido = L.layerGroup().addTo(mapa);
   capaTrenes = new CapaTrenes(mapa, $("mapa-contenedor"), {
     alPulsar: (id) => acciones.abrirDetalle(id),
@@ -188,9 +190,11 @@ function conectarControles(destino) {
       if (p) mapa.flyTo(p, Math.max(mapa.getZoom(), 10), { duration: 1 });
     }
     if (est) {
-      const [lat, lon] = est.dataset.estacion.split(",").map(Number);
-      mapa.flyTo([lat, lon], 13, { duration: 1 });
+      const estacion = ultimasEstaciones[Number(est.dataset.estacion)];
+      if (!estacion) return;
       if (!estado.capas.estaciones) { estado.capas.estaciones = true; guardarCapas(); aplicarCapas(); $("panel-capas").innerHTML = panelCapas(); }
+      mapa.once("moveend", () => fichaEstacion(estacion));
+      mapa.flyTo([estacion.lat, estacion.lon], 13, { duration: 1 });
     }
   };
   $("mapa-boton-capas").onclick = () => {
@@ -255,14 +259,34 @@ async function sugerir(texto) {
   const trenes = estado.trenes.filter((t) => t.lat !== null && [t.numero, t.titulo, t.linea, t.destino, t.origen].some((v) => String(v || "").toLowerCase().includes(buscado))).slice(0, 6);
   let lista = [];
   try { lista = (await api(`/red/estaciones/buscar?q=${encodeURIComponent(texto)}`)).slice(0, 5); } catch (error) { lista = []; }
+  ultimasEstaciones = lista;
   if ($("mapa-buscar")?.value.trim() !== texto) return;
   caja.innerHTML = (trenes.length ? `<h5>Trenes</h5>${trenes.map((t) => `
       <button type="button" data-tren="${esc(t.id)}"><i class="punto-color" style="background:${colorTren(t)}"></i>
         <span><b>${esc(t.titulo)}</b><small>${esc(t.origen ? `${t.origen} → ${t.destino}` : t.destino || "")}</small></span>${textoRetraso(t.retraso_min)}</button>`).join("")}` : "")
-    + (lista.length ? `<h5>Estaciones</h5>${lista.map((e) => `
-      <button type="button" data-estacion="${e.lat},${e.lon}">${icono("estacion")}<span><b>${esc(e.nombre)}</b><small>${e.servicios.map((s) => (s === "ld" ? "AV/LD/MD" : "Cercanías")).join(" · ")}</small></span></button>`).join("")}` : "")
+    + (lista.length ? `<h5>Estaciones</h5>${lista.map((e, i) => `
+      <button type="button" data-estacion="${i}">${icono("estacion")}<span><b>${esc(e.nombre)}</b><small>${e.servicios.map((s) => (s === "ld" ? "AV/LD/MD" : "Cercanías")).join(" · ")}</small></span></button>`).join("")}` : "")
     || '<p class="tenue">Sin resultados</p>';
   caja.hidden = false;
+}
+
+async function fichaEstacion(estacion) {
+  if (!mapa) return;
+  const ventana = L.popup({ className: "popup-estacion", maxWidth: 360, minWidth: 300, offset: [0, -4], autoPanPaddingTopLeft: [330, 20] })
+    .setLatLng([estacion.lat, estacion.lon])
+    .setContent(`<div class="ficha-estacion"><b>${esc(estacion.nombre)}</b><small>${(estacion.servicios || []).map((s) => (s === "ld" ? "AV · LD · MD" : "Cercanías")).join(" · ")}</small><div class="cargando pequeno"></div></div>`)
+    .openOn(mapa);
+  let paso = [];
+  try { paso = await api(`/trenes/estaciones/${encodeURIComponent(estacion.codigo)}/paso`); } catch (error) { paso = null; }
+  if (!mapa || !mapa.hasLayer(ventana)) return;
+  const filas = (paso || []).slice(0, 6).map((p) => `
+    <button type="button" class="fila-paso" data-tren="${esc(p.tren.id)}">
+      <span class="horas"><span class="programada ${p.estimada && p.estimada !== p.programada ? "tachada" : ""}">${esc(p.programada || "")}</span>${p.estimada && p.estimada !== p.programada ? `<span class="estimada">${esc(p.estimada)}</span>` : ""}</span>
+      <span class="paso-tren"><i class="punto-color" style="background:${colorTren(p.tren)}"></i><b>${esc(p.tren.titulo)}</b><small>${esc(p.tren.destino ? `hacia ${p.tren.destino}` : "")}</small></span>
+      ${textoRetraso(p.tren.retraso_min)}</button>`).join("");
+  ventana.setContent(`<div class="ficha-estacion"><b>${esc(estacion.nombre)}</b><small>Próximos trenes de AV, LD y MD</small>
+    ${paso === null ? '<p class="error">No se pudo consultar</p>' : filas || '<p class="tenue">Ningún tren en circulación pasará ahora por aquí. Los Cercanías no publican sus paradas.</p>'}</div>`);
+  ventana.getElement()?.querySelectorAll("[data-tren]").forEach((b) => { b.onclick = () => { mapa.closePopup(); acciones.abrirDetalle(b.dataset.tren); }; });
 }
 
 function mostrarTarjeta(tren, punto) {

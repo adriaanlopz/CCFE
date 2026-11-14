@@ -149,7 +149,7 @@ classDiagram
 
 ## API
 
-Todas las rutas necesitan `Authorization: Bearer <token>` salvo el login y `/health`. Desde el panel se llega a cada servicio por `/api/<servicio>/...`.
+Todas las rutas necesitan `Authorization: Bearer <token>` salvo el login, `/health` y las dos públicas de la portada (`/red/mapa` y `/trenes/publico`), que solo dan datos abiertos de Renfe. Desde el panel se llega a cada servicio por `/api/<servicio>/...`.
 
 | Servicio | Método y ruta | Rol | Qué hace |
 |---|---|---|---|
@@ -160,13 +160,14 @@ Todas las rutas necesitan `Authorization: Bearer <token>` salvo el login y `/hea
 | red | `GET /estaciones?servicio=ld` | cualquiera | Estaciones, filtrables por servicio |
 | red | `GET /estaciones/buscar?q=` | cualquiera | Búsqueda sin tildes |
 | red | `GET /estaciones/{codigo}`, `GET /lineas` | cualquiera | Una estación y las líneas de Cercanías |
-| red | `GET /mapa` | cualquiera | Red de líneas para el mapa: tramos de AV, LD y MD y trazados de Cercanías |
+| red | `GET /mapa` | público | Red de líneas para el mapa: tramos de AV, LD y MD y trazados de Cercanías (también la usa la portada) |
 | red | `POST /resolver` | cualquiera | Nombres de varias estaciones y viajes de una vez (con el trazado de cada viaje de Cercanías) |
 | red | `POST /recargar` | supervisor | Vuelve a descargar los horarios |
 | trenes | `GET /trenes?categoria=&estado=&q=&retraso_min=` | cualquiera | Lista filtrada |
 | trenes | `GET /trenes/{id}` | cualquiera | Ficha con recorrido y trazado |
 | trenes | `GET /estadisticas`, `GET /fuentes`, `GET /avisos` | cualquiera | Indicadores, estado de las fuentes (con latencia e historial de lecturas) y avisos |
-| trenes | `GET /estaciones/{codigo}/paso` | cualquiera | Próximos trenes por una estación |
+| trenes | `GET /estaciones/{codigo}/paso` | cualquiera | Próximos trenes por una estación (la ficha que se abre al pulsarla en el mapa) |
+| trenes | `GET /publico` | público | Cifras y posiciones de los trenes para la portada, sin nombres ni recorridos |
 | trenes | `POST /actualizar` | supervisor | Fuerza una lectura |
 | alertas | `GET /alertas`, `GET /alertas/resumen` | cualquiera | Alertas y contador de no leídas |
 | alertas | `PATCH /alertas/{id}/leida`, `PATCH /alertas/leidas` | cualquiera | Marcar como leídas |

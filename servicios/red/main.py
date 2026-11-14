@@ -91,7 +91,7 @@ def lineas(_: UsuarioToken = Depends(usuario_actual), red: RedService = Depends(
 
 
 @app.get("/mapa", tags=["red"])
-def mapa(_: UsuarioToken = Depends(usuario_actual), red: RedService = Depends(get_servicio)):
+def mapa(red: RedService = Depends(get_servicio)):
     return red.mapa
 
 

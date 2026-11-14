@@ -79,6 +79,5 @@ def test_resolver_da_la_forma_del_viaje(red):
     assert red.resolver([], ["2017S22358C3"])["viajes"]["2017S22358C3"]["forma"]
 
 
-def test_api_mapa(http, operador):
-    assert http.get("/mapa").status_code == 401
-    assert len(http.get("/mapa", headers=operador).json()["lineas"]) > 5
+def test_api_mapa_es_publica(http):
+    assert len(http.get("/mapa").json()["lineas"]) > 5
