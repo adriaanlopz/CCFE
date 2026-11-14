@@ -1,12 +1,15 @@
 import json
 import logging
+import time
+from collections import deque
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Deque, Dict, Optional
 
 import httpx
 
 AGENTE = "TrenOps/0.1 (proyecto educativo)"
+HISTORIAL_LECTURAS = 40
 URLS = {
     "flota": "https://tiempo-real.largorecorrido.renfe.com/renfe-visor/flotaLD.json",
     "recorridos": "https://tiempo-real.largorecorrido.renfe.com/renfe-visor/trenesConEstacionesLD.json",
@@ -35,6 +38,8 @@ class EstadoFuente:
         self.error_en: Optional[datetime] = None
         self.elementos: int = 0
         self.ultima_lectura_ok: bool = False
+        self.ultimo_ms: Optional[int] = None
+        self.historial: Deque[dict] = deque(maxlen=HISTORIAL_LECTURAS)
 
     @property
     def disponible(self) -> bool:
@@ -44,8 +49,14 @@ class EstadoFuente:
         return {
             "nombre": self.nombre, "origen": self.origen, "disponible": self.disponible, "elementos": self.elementos,
             "ultimo_ok": self.ultimo_ok.isoformat(timespec="seconds") if self.ultimo_ok else None,
-            "ultimo_error": self.ultimo_error,
+            "ultimo_error": self.ultimo_error, "ultimo_ms": self.ultimo_ms, "historial": list(self.historial),
         }
+
+    def anotar(self, correcta: bool, milisegundos: int, elementos: int) -> None:
+        self.ultima_lectura_ok = correcta
+        self.ultimo_ms = milisegundos
+        self.historial.append({"momento": datetime.now().isoformat(timespec="seconds"), "ok": correcta,
+                               "ms": milisegundos, "elementos": elementos})
 
 
 class LectorFuentes:
@@ -63,6 +74,7 @@ class LectorFuentes:
 
     def leer(self, nombre: str) -> dict:
         estado = self.estados[nombre]
+        inicio = time.perf_counter()
         try:
             if self.modo == "grabado":
                 datos = json.loads((self.carpeta / FICHEROS[nombre]).read_text(encoding="utf-8"))
@@ -73,12 +85,12 @@ class LectorFuentes:
         except Exception as error:
             estado.ultimo_error = f"{type(error).__name__}: {error}"[:200]
             estado.error_en = datetime.now()
-            estado.ultima_lectura_ok = False
+            estado.anotar(False, round((time.perf_counter() - inicio) * 1000), 0)
             log.warning("Fuente %s no disponible: %s", nombre, estado.ultimo_error)
             raise
         estado.ultimo_ok = datetime.now()
-        estado.ultima_lectura_ok = True
         estado.elementos = len(datos.get("trenes", datos.get("entity", [])))
+        estado.anotar(True, round((time.perf_counter() - inicio) * 1000), estado.elementos)
         return datos
 
     def resumen(self) -> list[dict]:

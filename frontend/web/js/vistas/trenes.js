@@ -45,7 +45,7 @@ export function actualizar() {
     const clase = t.estado === "parado_via" ? "fila-alerta" : (t.retraso_min || 0) >= 15 ? "fila-retraso" : "";
     const recorrido = t.origen && t.destino ? `${esc(t.origen)} → ${esc(t.destino)}` : esc(t.destino || "");
     return `<tr data-id="${esc(t.id)}" class="${clase}">
-      <td><b class="num">${esc(t.numero)}</b> ${chipLinea(t)}</td>
+      <td class="sin-salto"><b class="num">${esc(t.numero)}</b> ${chipLinea(t)}</td>
       <td>${chipCategoria(t)}</td>
       <td>${recorrido}</td>
       <td>${esc(t.estacion_siguiente || "-")}${t.via ? ` <span class="tenue">vía ${esc(t.via)}</span>` : ""}</td>

@@ -1,21 +1,26 @@
+import { preferencia } from "./util.js";
+
 export const estado = {
   usuario: null,
   trenes: [],
   estadisticas: null,
   resumenAlertas: null,
   alertas: [],
-  fuentes: null,
   vista: "mapa",
   detalleId: null,
+  detalle: null,
   seguir: false,
   estacionSeleccionada: null,
-  filtros: { categorias: new Set(["av", "ld", "md", "cercanias"]), estados: new Set(["en_marcha", "parado_estacion", "parado_via", "sin_senal"]), texto: "", soloRetraso: false, estaciones: false, vias: true },
+  ultimaLectura: 0,
+  filtros: { categorias: new Set(["av", "ld", "md", "cercanias"]), estados: new Set(["en_marcha", "parado_estacion", "parado_via", "sin_senal"]), texto: "", soloRetraso: false },
+  capas: preferencia("capas", { base: "oscuro", red: true, vias: false, estaciones: false, nombres: true, atenuar: true }),
 };
 
 export const acciones = {
   refrescar: async () => {},
   abrirDetalle: () => {},
   irAEstacion: () => {},
+  seguir: () => {},
 };
 
 export function esSupervisor() {

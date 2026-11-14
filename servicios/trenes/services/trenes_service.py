@@ -314,12 +314,12 @@ class TrenesService:
         }
         if isinstance(tren, TrenVisor):
             datos.update({"origen": self.nombre_estacion(tren.origen), "destino": self.nombre_estacion(tren.destino),
-                          "linea": None, "color": None, "via": None})
+                          "linea": None, "color": None, "via": None, "forma": None})
         else:
             linea = tren.linea or {}
             datos.update({"origen": None, "destino": linea.get("descripcion"), "linea": tren.nombre_linea,
                           "color": linea.get("color"), "nucleo": linea.get("nucleo"), "via": tren.via,
-                          "estado_gtfs": tren.estado_gtfs})
+                          "estado_gtfs": tren.estado_gtfs, "forma": linea.get("forma")})
         return datos
 
     def listar(self, categoria: Optional[str] = None, estado: Optional[str] = None, texto: Optional[str] = None,
@@ -350,8 +350,10 @@ class TrenesService:
         lista = []
         for i, parada in enumerate(paradas):
             pasada = i < indice_siguiente
+            estacion = self.estaciones.get(parada.get("p") or "", {})
             lista.append({
                 "codigo": parada.get("p"), "nombre": self.nombre_estacion(parada.get("p")),
+                "lat": estacion.get("lat"), "lon": estacion.get("lon"),
                 "llegada": parada.get("h"), "salida": parada.get("hs"),
                 "estimada": None if pasada else self.sumar(parada.get("h") or parada.get("hs"), retraso),
                 "pasada": pasada,

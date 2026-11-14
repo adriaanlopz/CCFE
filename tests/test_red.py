@@ -61,3 +61,24 @@ def test_recargar_solo_supervisor(http, operador):
 def test_lineas_agrupadas(http, operador):
     lineas = http.get("/lineas", headers=operador).json()
     assert {(l["nucleo"], l["nombre"]) for l in lineas} >= {("20", "C3"), ("10", "C1")}
+
+
+def test_mapa_quita_atajos_y_usa_trazados_de_cercanias(red):
+    lineas = red.mapa["lineas"]
+    madrid, segovia, valladolid = "17000", red.buscar("Segovia-Guiomar")[0].codigo, red.buscar("Valladolid-Campo")[0].codigo
+    seguidas = {frozenset(par) for l in lineas if "paradas" in l for par in zip(l["paradas"], l["paradas"][1:])}
+    assert frozenset((madrid, valladolid)) not in seguidas
+    assert frozenset((madrid, segovia)) in seguidas and frozenset((segovia, valladolid)) in seguidas
+    cercanias = {l["id"]: l for l in lineas if l["categoria"] == "cercanias"}
+    assert {"10_C1", "10_C5", "20_C1"} <= set(cercanias) and "10_C1_INV" not in cercanias
+    assert cercanias["10_C1"]["nombre"] == "C1" and cercanias["10_C1"]["color"].startswith("#")
+    assert {l["categoria"] for l in lineas} >= {"av", "ld", "md", "cercanias"}
+
+
+def test_resolver_da_la_forma_del_viaje(red):
+    assert red.resolver([], ["2017S22358C3"])["viajes"]["2017S22358C3"]["forma"]
+
+
+def test_api_mapa(http, operador):
+    assert http.get("/mapa").status_code == 401
+    assert len(http.get("/mapa", headers=operador).json()["lineas"]) > 5

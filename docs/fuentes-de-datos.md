@@ -34,13 +34,17 @@ Investigación del 14 de noviembre de 2026. Todas las direcciones se han probado
 
 | Capa | Dirección | Nota |
 |---|---|---|
-| Mapa base | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Se oscurece con un filtro CSS para el tema del panel. Las teselas oscuras de CARTO ya piden clave de API (noviembre de 2026), por eso no se usan |
-| Vías | `https://{a,b,c}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png` | Dibuja la red ferroviaria encima del mapa base; se puede ocultar desde los filtros |
+| Oscuro y claro | `server.arcgisonline.com/.../Canvas/World_Dark_Gray_Base` y `World_Light_Gray_Base` (más sus etiquetas) | Fondos sobrios de Esri pensados para dibujar datos encima. Las teselas oscuras de CARTO ya piden clave de API (noviembre de 2026), por eso no se usan |
+| Mapa | `https://www.ign.es/wmts/ign-base` (capa `IGNBaseTodo`) | Mapa gráfico del Instituto Geográfico Nacional, en español y con licencia CC BY 4.0 |
+| Satélite | `server.arcgisonline.com/.../World_Imagery` y `Reference/World_Boundaries_and_Places` | Imagen de Esri con nombres de lugares encima |
+| Reserva | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | Se usa sola si un proveedor deja de responder, oscurecida con un filtro CSS |
+| Vías reales | `https://{a,b,c}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png` | Trazado detallado de la red; se activa en Capas |
+| Red de líneas | `GET /api/red/mapa` (propia) | Construida con los GTFS de Renfe: ver `docs/arquitectura.md` |
 
 ## Licencia y uso responsable
 
 - Los GTFS y GTFS-RT de Renfe se publican como datos abiertos en [data.renfe.com](https://data.renfe.com) con licencia CC BY 4.0: hay que citar a Renfe como fuente.
-- Los ficheros del visor de Larga Distancia son los que usa la web pública de Renfe; no son un servicio documentado y pueden cambiar sin aviso. TrenOps los consulta desde un único servicio cada 20 s (configurable con `TRENES_INTERVALO`), nunca desde el navegador.
+- Los ficheros del visor de Larga Distancia son los que usa la web pública de Renfe; no son un servicio documentado y pueden cambiar sin aviso. TrenOps los consulta desde un único servicio cada 15 s (configurable con `TRENES_INTERVALO`), nunca desde el navegador.
 - Proyecto educativo y sin ánimo de lucro.
 
 ## Proyectos de referencia

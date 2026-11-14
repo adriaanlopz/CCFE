@@ -2,7 +2,7 @@
 
 Centro de control de la red ferroviaria española en tiempo real. Un mapa con todos los trenes de Renfe que están circulando o parados ahora mismo (Alta Velocidad, Larga Distancia, Media Distancia y Cercanías), con su retraso, su próxima parada, su recorrido y alertas automáticas.
 
-Es la versión ferroviaria de FlightOps: la misma arquitectura de microservicios en Python y el mismo panel, pero con datos reales que cambian cada 20 segundos.
+Es la versión ferroviaria de FlightOps: la misma arquitectura de microservicios en Python y el mismo panel, pero con datos reales que se leen cada 15 segundos y trenes que se mueven de forma continua en el mapa.
 
 ![Mapa de TrenOps](docs/capturas/mapa.png)
 
@@ -10,16 +10,27 @@ Es la versión ferroviaria de FlightOps: la misma arquitectura de microservicios
 
 | Pantalla | Qué se ve |
 |---|---|
-| Mapa | Todos los trenes sobre el mapa de España con las vías dibujadas. Color por tipo de tren, flecha con el sentido de la marcha, borde rojo si está parado en vía y naranja si lleva 15 min o más de retraso. Filtros por tipo, estado y texto. Los marcadores se mueven solos. |
+| Mapa | Todos los trenes sobre la red ferroviaria dibujada como un plano de metro (Alta Velocidad, Larga y Media Distancia y cada línea de Cercanías con su color oficial). Los trenes en marcha son flechas que apuntan hacia donde van y avanzan de forma continua entre lecturas; los parados son puntos. Cuatro tipos de mapa (oscuro, claro, mapa del IGN y satélite), buscador de trenes y estaciones, filtros por tipo y estado y modo **Seguir** para que la cámara acompañe a un tren. |
 | Trenes | Tabla con todos los trenes: número, producto (AVE, Alvia, Avant, MD, Cercanías C1...), recorrido, siguiente parada, estado, velocidad estimada y retraso. |
 | Ficha del tren | Recorrido completo con horas programadas y estimadas, paradas ya pasadas, material, accesibilidad y trazado sobre el mapa. Botón para seguir al tren. |
 | Estaciones | Buscador de las 1.505 estaciones y los trenes que van a pasar por cada una con su hora estimada. |
 | Alertas | Alertas propias (retrasos graves, trenes parados en vía, fuentes caídas) y avisos oficiales de Renfe Cercanías. |
-| Fuentes | Estado de cada fuente de Renfe, cuándo se leyó por última vez y cuántos datos trajo. El supervisor puede forzar una lectura o recargar los horarios. |
+| Fuentes | Estado de cada fuente de Renfe con su latencia, su porcentaje de éxito y el historial de las últimas 40 lecturas, salud de los cuatro servicios y datos de los horarios cargados. El supervisor puede forzar una lectura o recargar los horarios. |
 
-| Trenes | Alertas | Fuentes |
+| Mapa claro | Mapa del IGN | Fuentes |
 |---|---|---|
-| ![Trenes](docs/capturas/trenes.png) | ![Alertas](docs/capturas/alertas.png) | ![Fuentes](docs/capturas/fuentes.png) |
+| ![Mapa claro](docs/capturas/mapa-claro.png) | ![Mapa del IGN](docs/capturas/mapa-ign.png) | ![Fuentes](docs/capturas/fuentes.png) |
+
+## El mapa
+
+| Elemento | Cómo funciona |
+|---|---|
+| Red de líneas | El servicio de red la construye al arrancar: para AV, LD y MD une las estaciones consecutivas de todos los viajes del GTFS y quita los atajos de los trenes que no paran; para Cercanías usa los trazados reales (shapes) de cada línea |
+| Trenes | Se dibujan en un lienzo propio (canvas), así que caben miles sin que el navegador se resienta |
+| Movimiento continuo | Entre dos lecturas de Renfe cada tren avanza con su velocidad y su rumbo; si es el tren elegido, avanza por su propia vía. Cuando llega la posición real, se corrige con suavidad |
+| Seguir un tren | La cámara se centra en el tren en cada fotograma y el resto se atenúa; arrastrar el mapa deja de seguirlo |
+| Tipos de mapa | Oscuro y claro (Esri), mapa gráfico del Instituto Geográfico Nacional y satélite (Esri). Si un proveedor falla, cambia solo a OpenStreetMap |
+| Atajos | `/` abre el buscador; `Esc` cierra la ficha; doble clic en un tipo o estado deja solo ese |
 
 La guía paso a paso para arrancarlo y probarlo está en [docs/guia-de-uso.md](docs/guia-de-uso.md).
 
@@ -63,7 +74,7 @@ flowchart LR
     P -->|/api/red| R[red :8092]
     P -->|/api/trenes| T[trenes :8093]
     P -->|/api/alertas| A[alertas :8094]
-    T -->|cada 20 s| RENFE[(Renfe<br>visor LD + GTFS-RT)]
+    T -->|cada 15 s| RENFE[(Renfe<br>visor LD + GTFS-RT)]
     R -->|al arrancar| GTFS[(Renfe<br>horarios GTFS)]
     T -->|nombres de estaciones y líneas| R
     T -->|alertas y avisos| A
@@ -73,7 +84,7 @@ flowchart LR
 |---|---|---|
 | panel | 8090 | Sirve la web y hace de pasarela hacia las APIs |
 | usuarios | 8091 | Login y tokens JWT con roles operador y supervisor |
-| red | 8092 | Carga los horarios GTFS de Renfe: estaciones, líneas de Cercanías con su color y viajes |
+| red | 8092 | Carga los horarios GTFS de Renfe: estaciones, líneas de Cercanías con su color, viajes y la red de líneas que se dibuja en el mapa |
 | trenes | 8093 | Lee las fuentes en directo, calcula el estado de cada tren y detecta incidencias |
 | alertas | 8094 | Guarda las alertas detectadas y los avisos oficiales de Renfe |
 
@@ -111,7 +122,7 @@ Todos los datos son de Renfe. Los detalles de cada fuente, sus rarezas y cómo s
 | Visor de Larga Distancia de Renfe | Posición, retraso y paradas de AVE, Alvia, Avant, Intercity, MD, Regionales... |
 | GTFS-RT de Cercanías | Posición, vía y retraso de los trenes de Cercanías, y avisos oficiales |
 | Horarios GTFS de Renfe | Nombres y coordenadas de estaciones, líneas y colores |
-| OpenStreetMap y OpenRailwayMap | Mapa base y dibujo de las vías |
+| Esri, Instituto Geográfico Nacional, OpenStreetMap y OpenRailwayMap | Mapas base, satélite y vías reales |
 
 ## Pruebas
 
@@ -121,7 +132,7 @@ python -m venv .venv
 .venv/Scripts/python -m pytest
 ```
 
-Las 26 pruebas usan datos grabados en `tests/fixtures`, así que no necesitan internet. GitHub Actions las pasa en cada push junto con la comprobación de sintaxis del panel y la construcción de las imágenes.
+Las 37 pruebas usan datos grabados en `tests/fixtures`, así que no necesitan internet. GitHub Actions las pasa en cada push junto con la comprobación de sintaxis del panel y la construcción de las imágenes.
 
 ## Estructura
 
@@ -147,4 +158,4 @@ docs/           fuentes de datos, arquitectura, guía de uso y capturas
 
 ## Licencia de los datos
 
-Datos de Renfe con licencia [CC BY 4.0](https://data.renfe.com). Mapa base © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright) y vías de [OpenRailwayMap](https://www.openrailwaymap.org/) (CC BY-SA). Proyecto educativo sin ánimo de lucro.
+Datos de Renfe con licencia [CC BY 4.0](https://data.renfe.com). Mapas © Esri, © [Instituto Geográfico Nacional](https://www.ign.es) (CC BY 4.0) y © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright); vías de [OpenRailwayMap](https://www.openrailwaymap.org/) (CC BY-SA). Proyecto educativo sin ánimo de lucro.

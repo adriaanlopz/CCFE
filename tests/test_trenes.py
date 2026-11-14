@@ -103,6 +103,7 @@ def test_detalle_con_recorrido_y_paso_por_estacion(entorno):
     nombres = [p["nombre"] for p in detalle["recorrido"]]
     assert nombres[0] == "Madrid-Chamartín-Clara Campoamor" and nombres[-1] == "Irun"
     assert detalle["recorrido"][0]["pasada"] is True and detalle["recorrido"][-1]["pasada"] is False
+    assert detalle["recorrido"][-1]["lat"] and detalle["recorrido"][-1]["lon"]
     assert len(detalle["trazado"]) > 10
     paso = servicio.paso_por_estacion("11600")
     assert [p["tren"]["numero"] for p in paso] == ["04167"]
@@ -189,3 +190,17 @@ def test_una_sola_lectura_junto_a_estacion_cuenta_como_parado():
     assert tren.estado(AHORA + timedelta(seconds=90), True) == EstadoTren.PARADO_ESTACION
     assert tren.estado(AHORA + timedelta(seconds=90), False) == EstadoTren.EN_MARCHA
     assert tren.estado(AHORA + timedelta(minutes=6), True) == EstadoTren.SIN_SENAL
+
+
+def test_fuentes_guardan_historial_y_latencia(entorno):
+    servicio, _ = entorno
+    servicio.actualizar(AHORA + timedelta(seconds=20))
+    flota = next(f for f in servicio.lector.resumen() if f["nombre"] == "flota")
+    assert len(flota["historial"]) == 2 and all(h["ok"] for h in flota["historial"])
+    assert flota["ultimo_ms"] is not None and flota["historial"][-1]["elementos"] == flota["elementos"]
+
+
+def test_cercanias_llevan_su_trazado(entorno):
+    servicio, _ = entorno
+    assert servicio.a_dict(servicio.trenes["cer-22358"])["forma"].startswith("20_C3")
+    assert servicio.a_dict(servicio.trenes["ld-04167"])["forma"] is None

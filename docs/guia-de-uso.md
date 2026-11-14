@@ -47,12 +47,13 @@ En la pantalla de acceso pulsa **Adrián · supervisor** o **Adrián · operador
 
 | Pantalla | Qué probar |
 |---|---|
-| Mapa | Acerca el mapa a Madrid o Barcelona para ver los Cercanías. Pasa el ratón por un tren para ver su resumen y pulsa para abrir la ficha. Desmarca tipos o estados en el panel de filtros. Escribe un número de tren, una línea (C4) o una estación en el buscador. Activa **Mostrar estaciones**. |
-| Ficha del tren | Mira el recorrido con las paradas ya pasadas en gris y la hora estimada en naranja si va con retraso. Pulsa **Seguir tren** para que el mapa lo acompañe. |
+| Mapa | Las flechas son trenes en marcha (apuntan hacia donde van) y los puntos, trenes parados; un aro rojo es un tren parado en vía y un punto naranja, retraso de 15 min o más. Pulsa el botón de **capas** (arriba a la derecha) para cambiar entre mapa oscuro, claro, mapa del IGN y satélite, y para activar las vías reales o las estaciones. Escribe en el buscador (o pulsa `/`) un número de tren, una línea (C4) o una estación. Haz doble clic en un tipo de tren o estado para dejar solo ese. |
+| Seguir un tren | Pulsa un tren y luego **Seguir en el mapa**: la cámara lo acompaña y el resto se atenúa. Entre lecturas de Renfe el tren sigue avanzando con su velocidad, así que se mueve de forma continua. Si arrastras el mapa, deja de seguirlo; la barra de abajo permite volver a seguirlo. |
+| Ficha del tren | Mira la barra de progreso del viaje y la línea de tiempo: paradas ya pasadas en gris, la siguiente con un pulso y la hora estimada en naranja (con la programada tachada) si va con retraso. |
 | Trenes | Ordena por retraso, filtra por tipo o estado y pulsa una fila para abrir la ficha. |
 | Estaciones | Busca "Atocha", "Sants" o "Irun" y mira qué trenes van a pasar y con cuánto retraso. |
 | Alertas | Pestaña **Detectadas por TrenOps** para las alertas propias y **Avisos oficiales de Renfe** para las incidencias de Cercanías. La campana de arriba cuenta las no leídas. |
-| Fuentes | Comprueba que las cinco fuentes están en **Funcionando**. Como supervisor, pulsa **Actualizar ahora**. |
+| Fuentes | Comprueba que las cinco fuentes están en **Funcionando**, su latencia y el historial de lecturas (cada barra es una lectura; roja si falló). Como supervisor, pulsa **Leer ahora**. |
 
 ## 5. Qué esperar según la hora
 
@@ -105,6 +106,7 @@ Los horarios descargados se guardan en el volumen `datos_red`, así que el sigui
 |---|---|
 | El puerto 8090 está ocupado | Cambia `8090:80` en `docker-compose.yml` por otro, por ejemplo `8190:80` |
 | El mapa sale gris | No hay internet para las teselas del mapa; los trenes siguen funcionando |
-| Fuentes en rojo | Renfe no responde; TrenOps lo reintenta cada 20 s y avisa en Alertas cuando vuelve |
+| Fuentes en rojo | Renfe no responde; TrenOps lo reintenta cada 15 s y avisa en Alertas cuando vuelve |
+| El mapa cambia solo a OpenStreetMap | El proveedor del mapa elegido no responde; elige otro en Capas cuando vuelva |
 | Los trenes no tienen nombre de estación | El servicio de red aún está cargando los horarios; mira **Fuentes** |
 | La sesión caduca | El token dura 60 minutos; vuelve a entrar |

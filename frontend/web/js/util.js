@@ -7,6 +7,24 @@ const ICONOS = {
   aviso: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
   datos: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
   cerrar: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  capas: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
+  buscar: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  seguir: '<line x1="2" x2="5" y1="12" y2="12"/><line x1="19" x2="22" y1="12" y2="12"/><line x1="12" x2="12" y1="2" y2="5"/><line x1="12" x2="12" y1="19" y2="22"/><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/>',
+  ajustar: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  mas: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  menos: '<path d="M5 12h14"/>',
+  plegar: '<path d="m15 18-6-6 6-6"/>',
+  desplegar: '<path d="m9 18 6-6-6-6"/>',
+  abajo: '<path d="m6 9 6 6 6-6"/>',
+  actualizar: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  servidor: '<rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01"/><path d="M6 18h.01"/>',
+  pulso: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+  reloj: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  salir: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+  velocidad: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  pin: '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
+  ficha: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M8 13h8"/><path d="M8 17h5"/>',
+  escudo: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
 };
 
 export const ESTADOS = {
@@ -17,10 +35,11 @@ export const ESTADOS = {
 };
 
 export const CATEGORIAS = { av: "Alta Velocidad", ld: "Larga Distancia", md: "Media Distancia", cercanias: "Cercanías" };
-export const COLORES = { av: "#62b4cc", ld: "#b39ddb", md: "#6fbf8e", cercanias: "#7ea6c9" };
+export const CORTOS = { av: "AV", ld: "LD", md: "MD", cercanias: "Cercanías" };
+export const COLORES = { av: "#b07cff", ld: "#2ec4d6", md: "#4cc38a", cercanias: "#5b9cf0" };
 
-export function icono(nombre) {
-  return `<svg class="icono" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[nombre] || ""}</svg>`;
+export function icono(nombre, clase = "") {
+  return `<svg class="icono ${clase}" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[nombre] || ""}</svg>`;
 }
 
 export function esc(texto) {
@@ -47,7 +66,7 @@ export function chipEstado(estadoTren) {
 }
 
 export function chipCategoria(tren) {
-  return `<span class="categoria c-${esc(tren.categoria)}">${esc(tren.producto || CATEGORIAS[tren.categoria])}</span>`;
+  return `<span class="categoria" style="--c:${COLORES[tren.categoria] || "#98a3ad"}">${esc(tren.producto || CATEGORIAS[tren.categoria])}</span>`;
 }
 
 export function chipLinea(tren) {
@@ -57,12 +76,17 @@ export function chipLinea(tren) {
 
 export function textoRetraso(minutos) {
   if (minutos === null || minutos === undefined) return '<span class="tenue">-</span>';
-  if (minutos <= 0) return `<span class="num" style="color:var(--verde)">${minutos < 0 ? minutos : "0"} min</span>`;
+  if (minutos <= 0) return `<span class="puntual">${minutos < 0 ? minutos : "0"} min</span>`;
   return `<span class="retraso ${minutos >= 30 ? "grave" : ""}">+${minutos} min</span>`;
 }
 
 export function colorTren(tren) {
   return tren.categoria === "cercanias" && tren.color ? tren.color : COLORES[tren.categoria] || "#98a3ad";
+}
+
+export function velocidadTexto(tren) {
+  if (tren.estado !== "en_marcha") return "0 km/h";
+  return tren.velocidad_kmh >= 1 ? `${Math.round(tren.velocidad_kmh)} km/h` : "-";
 }
 
 export function avisar(texto, nivel = "info") {
@@ -72,12 +96,46 @@ export function avisar(texto, nivel = "info") {
   caja.className = `aviso-flotante ${nivel}`;
   caja.textContent = texto;
   contenedor.appendChild(caja);
-  setTimeout(() => caja.remove(), nivel === "critica" ? 9000 : 5000);
+  setTimeout(() => { caja.classList.add("saliendo"); setTimeout(() => caja.remove(), 250); }, nivel === "critica" ? 9000 : 5000);
   while (contenedor.children.length > 4) contenedor.firstChild.remove();
 }
 
 export function pintarIconos(raiz = document) {
   raiz.querySelectorAll("[data-icono]").forEach((marca) => {
-    marca.outerHTML = icono(marca.dataset.icono);
+    marca.outerHTML = icono(marca.dataset.icono, marca.className || "");
   });
+}
+
+export function animarNumero(elemento, valor, formato = (v) => Math.round(v).toLocaleString("es-ES")) {
+  if (!elemento) return;
+  const anterior = Number(elemento.dataset.valor);
+  elemento.dataset.valor = valor;
+  if (!Number.isFinite(anterior) || anterior === valor) {
+    elemento.textContent = formato(valor);
+    return;
+  }
+  elemento.classList.remove("cambio");
+  void elemento.offsetWidth;
+  elemento.classList.add("cambio");
+  const inicio = performance.now();
+  const paso = (ahora) => {
+    const t = Math.min(1, (ahora - inicio) / 600);
+    const suave = 1 - (1 - t) ** 3;
+    elemento.textContent = formato(anterior + (valor - anterior) * suave);
+    if (t < 1) requestAnimationFrame(paso);
+  };
+  requestAnimationFrame(paso);
+}
+
+export function preferencia(clave, porDefecto) {
+  try {
+    const valor = localStorage.getItem(`trenops.${clave}`);
+    return valor === null ? porDefecto : JSON.parse(valor);
+  } catch (e) {
+    return porDefecto;
+  }
+}
+
+export function guardarPreferencia(clave, valor) {
+  try { localStorage.setItem(`trenops.${clave}`, JSON.stringify(valor)); } catch (e) {}
 }

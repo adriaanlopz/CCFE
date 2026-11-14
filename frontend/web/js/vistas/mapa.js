@@ -1,181 +1,414 @@
 import { api } from "../api.js";
-import { acciones, estado, pasaFiltros } from "../estado.js";
-import { CATEGORIAS, COLORES, ESTADOS, chipEstado, colorTren, esc, hace, textoRetraso } from "../util.js";
+import { acciones, estado, pasaFiltros, trenPorId } from "../estado.js";
+import { CapaEstaciones, CapaVias, FONDOS, Fondo, RedLineas, crearPanes, geometriaForma } from "../mapa/fondos.js";
+import { CapaTrenes } from "../mapa/trenes.js";
+import { CATEGORIAS, COLORES, ESTADOS, avisar, chipCategoria, chipEstado, chipLinea, colorTren, esc, guardarPreferencia, hace, hora, icono, textoRetraso, velocidadTexto } from "../util.js";
 
-const CENTRO = [40.2, -3.7];
-const DURACION_ANIMACION = 1500;
+const ESPANA = [[35.9, -9.4], [43.9, 4.4]];
+const MARGEN_ESPANA = { paddingTopLeft: [320, 30], paddingBottomRight: [70, 30] };
+const ZOOM_SEGUIR = 12;
+const SIMBOLOS = {
+  en_marcha: '<svg viewBox="-10 -10 20 20"><path d="M0,-8 L6,6 L0,3 L-6,6 Z" fill="currentColor"/></svg>',
+  parado_estacion: '<svg viewBox="-10 -10 20 20"><circle r="5" fill="currentColor"/></svg>',
+  parado_via: '<svg viewBox="-10 -10 20 20"><circle r="4.5" fill="currentColor"/><circle r="8" fill="none" stroke="#ff5a4f" stroke-width="2"/></svg>',
+  sin_senal: '<svg viewBox="-10 -10 20 20"><circle r="4.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+};
+
 let mapa = null;
-let marcadores = new Map();
-let capaEstaciones = null;
+let fondo = null;
+let red = null;
+let vias = null;
+let estaciones = null;
+let capaTrenes = null;
 let capaRecorrido = null;
-let capaVias = null;
 let vistaGuardada = null;
+let volando = false;
+let reloj = null;
+let esperaBusqueda = null;
 
-function svgTren(tren) {
-  const color = colorTren(tren);
-  const borde = tren.estado === "parado_via" ? "#e5685c" : (tren.retraso_min || 0) >= 15 ? "#e3a93b" : tren.estado === "parado_estacion" ? "#98a3ad" : "#0d1013";
-  const grosor = tren.estado === "parado_via" || (tren.retraso_min || 0) >= 15 ? 2.5 : 1.5;
-  const flecha = tren.rumbo === null || tren.rumbo === undefined || tren.estado !== "en_marcha" ? ""
-    : `<g transform="rotate(${tren.rumbo})"><path d="M0,-11 L4.5,-5 L-4.5,-5 Z" fill="${color}"/></g>`;
-  const opacidad = tren.estado === "sin_senal" ? 0.45 : 1;
-  return `<svg width="24" height="24" viewBox="-12 -12 24 24" style="opacity:${opacidad}">${flecha}<circle r="5.5" fill="${color}" stroke="${borde}" stroke-width="${grosor}"/></svg>`;
+const $ = (id) => document.getElementById(id);
+
+function guardarCapas() {
+  guardarPreferencia("capas", estado.capas);
 }
 
-function icono(tren) {
-  return L.divIcon({ className: "tren-icono", html: svgTren(tren), iconSize: [24, 24], iconAnchor: [12, 12] });
+function chipsCategoria() {
+  return Object.entries(CATEGORIAS).map(([clave, texto]) => `
+    <button type="button" class="chip-filtro ${estado.filtros.categorias.has(clave) ? "activo" : ""}" data-categoria="${clave}" style="--c:${COLORES[clave]}">
+      <i class="muestra"></i><span>${texto}</span><b data-cuenta-categoria="${clave}">0</b></button>`).join("");
 }
 
-function textoTooltip(tren) {
-  const recorrido = tren.origen && tren.destino ? `${tren.origen} → ${tren.destino}` : tren.destino || "";
-  return `<b>${esc(tren.titulo)}</b><br>${esc(recorrido)}<br>${chipEstado(tren.estado)} · ${textoRetraso(tren.retraso_min)}`;
+function chipsEstado() {
+  return Object.entries(ESTADOS).map(([clave, texto]) => `
+    <button type="button" class="chip-filtro ${estado.filtros.estados.has(clave) ? "activo" : ""}" data-estado="${clave}">
+      <i class="simbolo">${SIMBOLOS[clave]}</i><span>${texto}</span><b data-cuenta-estado="${clave}">0</b></button>`).join("");
 }
 
-function animar(marcador, destino) {
-  const origen = marcador.getLatLng();
-  if (origen.distanceTo(destino) < 5 || origen.distanceTo(destino) > 30000) {
-    marcador.setLatLng(destino);
-    return;
-  }
-  const inicio = performance.now();
-  const paso = (ahora) => {
-    const t = Math.min(1, (ahora - inicio) / DURACION_ANIMACION);
-    marcador.setLatLng([origen.lat + (destino.lat - origen.lat) * t, origen.lng + (destino.lng - origen.lng) * t]);
-    if (t < 1) requestAnimationFrame(paso);
-  };
-  requestAnimationFrame(paso);
-}
-
-function filtrosHtml() {
-  const f = estado.filtros;
+function panelCapas() {
+  const c = estado.capas;
+  const interruptor = (clave, texto, ayuda) => `
+    <label class="interruptor"><input type="checkbox" data-capa="${clave}" ${c[clave] ? "checked" : ""}><span class="pista"></span>
+      <span class="texto">${texto}<small>${ayuda}</small></span></label>`;
   return `
-    <input type="search" id="mapa-buscar" placeholder="Buscar tren, línea o estación" value="${esc(f.texto)}">
-    <h4>Tipo de tren</h4>
-    ${Object.entries(CATEGORIAS).map(([clave, texto]) => `<label><input type="checkbox" data-categoria="${clave}" ${f.categorias.has(clave) ? "checked" : ""}><span class="punto" style="background:${COLORES[clave]}"></span>${texto}<b data-cuenta-categoria="${clave}">0</b></label>`).join("")}
-    <hr><h4>Estado</h4>
-    ${Object.entries(ESTADOS).map(([clave, texto]) => `<label><input type="checkbox" data-estado="${clave}" ${f.estados.has(clave) ? "checked" : ""}>${texto}<b data-cuenta-estado="${clave}">0</b></label>`).join("")}
-    <hr>
-    <label><input type="checkbox" id="mapa-retraso" ${f.soloRetraso ? "checked" : ""}>Solo con 15 min o más de retraso</label>
-    <label><input type="checkbox" id="mapa-estaciones" ${f.estaciones ? "checked" : ""}>Mostrar estaciones</label>
-    <label><input type="checkbox" id="mapa-vias" ${f.vias ? "checked" : ""}>Mostrar vías de tren</label>`;
+    <h4>Tipo de mapa</h4>
+    <div class="fondos">${Object.entries(FONDOS).filter(([, f]) => !f.oculto).map(([clave, f]) => `
+      <button type="button" class="fondo ${c.base === clave ? "activo" : ""}" data-fondo="${clave}">
+        <span class="miniatura" style="background-image:url('${f.miniatura}')"></span>${f.nombre}</button>`).join("")}</div>
+    <h4>Capas</h4>
+    ${interruptor("red", "Red ferroviaria", "Líneas por servicio, como un plano de metro")}
+    ${interruptor("vias", "Vías reales", "Trazado detallado de OpenRailwayMap")}
+    ${interruptor("estaciones", "Estaciones", "Pulsa una para ver sus próximos trenes")}
+    ${interruptor("nombres", "Nombres de los trenes", "Al acercarte al mapa")}
+    ${interruptor("atenuar", "Resaltar el tren elegido", "Atenúa el resto al seleccionar uno")}`;
+}
+
+function leyenda() {
+  const lineas = estado.capas.red ? `
+    <div class="leyenda-grupo">${["av", "ld", "md"].map((c) => `<span><i class="linea-muestra" style="background:${COLORES[c]}"></i>${CATEGORIAS[c]}</span>`).join("")}
+      <span><i class="linea-muestra cercanias"></i>Cercanías (por línea)</span></div>` : "";
+  return `${lineas}<div class="leyenda-grupo">${Object.entries(ESTADOS).map(([c, t]) => `<span><i class="simbolo">${SIMBOLOS[c]}</i>${t}</span>`).join("")}
+    <span><i class="punto-retraso"></i>Retraso de 15 min o más</span></div>`;
 }
 
 export function montar(destino) {
   destino.classList.add("sin-margen");
-  destino.innerHTML = `<div class="mapa-contenedor"><div id="mapa"></div>
-    <div class="capa-mapa filtros-mapa" id="mapa-filtros">${filtrosHtml()}</div>
-    <div class="capa-mapa estado-datos" id="mapa-estado"></div></div>`;
+  destino.innerHTML = `
+    <div class="mapa-contenedor" id="mapa-contenedor">
+      <div id="mapa"></div>
+      <section class="panel-mapa" id="panel-mapa">
+        <header>
+          <div><b>Trenes en el mapa</b><small id="mapa-recuento">-</small></div>
+          <button type="button" class="boton-icono" id="mapa-plegar" title="Plegar el panel">${icono("plegar")}</button>
+        </header>
+        <div class="cuerpo-panel">
+          <div class="buscador">${icono("buscar")}<input type="search" id="mapa-buscar" placeholder="Buscar tren, línea o estación" autocomplete="off" value="${esc(estado.filtros.texto)}">
+            <div class="sugerencias" id="mapa-sugerencias" hidden></div></div>
+          <h4>Tipo de tren</h4><div class="chips" id="mapa-categorias">${chipsCategoria()}</div>
+          <h4>Estado</h4><div class="chips" id="mapa-estados">${chipsEstado()}</div>
+          <label class="interruptor compacto"><input type="checkbox" id="mapa-retraso" ${estado.filtros.soloRetraso ? "checked" : ""}><span class="pista"></span><span class="texto">Solo con 15 min o más de retraso</span></label>
+        </div>
+      </section>
+      <div class="herramientas-mapa">
+        <button type="button" class="herramienta" id="mapa-boton-capas" title="Capas y tipo de mapa">${icono("capas")}</button>
+        <div class="grupo-herramientas">
+          <button type="button" class="herramienta" id="mapa-mas" title="Acercar">${icono("mas")}</button>
+          <button type="button" class="herramienta" id="mapa-menos" title="Alejar">${icono("menos")}</button>
+        </div>
+        <button type="button" class="herramienta" id="mapa-espana" title="Ver toda España">${icono("ajustar")}</button>
+      </div>
+      <section class="panel-capas" id="panel-capas" hidden>${panelCapas()}</section>
+      <div class="leyenda" id="mapa-leyenda">${leyenda()}</div>
+      <div class="tarjeta-flotante" id="mapa-tarjeta" hidden></div>
+      <div class="barra-seguir" id="barra-seguir" hidden></div>
+      <div class="pie-mapa" id="mapa-estado"></div>
+    </div>`;
   if (mapa) mapa.remove();
-  marcadores = new Map();
-  capaEstaciones = null;
-  capaRecorrido = null;
-  capaVias = null;
-  mapa = L.map("mapa", { zoomControl: false, preferCanvas: true, worldCopyJump: false }).setView(vistaGuardada?.centro || CENTRO, vistaGuardada?.zoom || 6);
-  L.control.zoom({ position: "topright" }).addTo(mapa);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19, className: "teselas-oscuras",
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Datos: Renfe (CC BY 4.0)',
-  }).addTo(mapa);
-  capaVias = L.tileLayer("https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png", {
-    maxZoom: 19, subdomains: "abc", opacity: 0.35, className: "teselas-vias",
-    attribution: 'Vías: <a href="https://www.openrailwaymap.org/">OpenRailwayMap</a> (CC BY-SA)',
+  mapa = L.map("mapa", { zoomControl: false, attributionControl: true, minZoom: 4, maxZoom: 18, zoomSnap: 0.5, wheelPxPerZoomLevel: 90 });
+  mapa.attributionControl.setPrefix(false).addAttribution('Datos: <a href="https://data.renfe.com" target="_blank" rel="noopener">Renfe</a> (CC BY 4.0)');
+  crearPanes(mapa);
+  if (vistaGuardada) mapa.setView(vistaGuardada.centro, vistaGuardada.zoom);
+  else mapa.fitBounds(ESPANA, MARGEN_ESPANA);
+  fondo = new Fondo(mapa, (clave) => {
+    avisar(`El mapa ${FONDOS[clave].nombre.toLowerCase()} no responde: cambio a OpenStreetMap`, "aviso");
+    fondo.poner("osm");
+    aplicarCapas();
   });
-  if (estado.filtros.vias) capaVias.addTo(mapa);
+  red = new RedLineas(mapa);
+  vias = new CapaVias(mapa);
+  estaciones = new CapaEstaciones(mapa, (e) => acciones.irAEstacion(e));
+  capaRecorrido = L.layerGroup().addTo(mapa);
+  capaTrenes = new CapaTrenes(mapa, $("mapa-contenedor"), {
+    alPulsar: (id) => acciones.abrirDetalle(id),
+    alPasar: mostrarTarjeta,
+    tono: () => fondo.tono,
+    atenuar: () => estado.capas.atenuar,
+    nombres: () => estado.capas.nombres,
+  });
+  capaTrenes.alFotograma = seguirFotograma;
+  fondo.poner(estado.capas.base);
+  aplicarCapas();
+  conectarControles(destino);
   mapa.on("moveend", () => { vistaGuardada = { centro: mapa.getCenter(), zoom: mapa.getZoom() }; });
-  mapa.on("dragstart", () => { estado.seguir = false; });
-  const filtros = destino.querySelector("#mapa-filtros");
-  L.DomEvent.disableClickPropagation(filtros);
-  L.DomEvent.disableScrollPropagation(filtros);
-  filtros.addEventListener("change", (e) => {
-    const f = estado.filtros;
-    if (e.target.dataset.categoria) e.target.checked ? f.categorias.add(e.target.dataset.categoria) : f.categorias.delete(e.target.dataset.categoria);
-    if (e.target.dataset.estado) e.target.checked ? f.estados.add(e.target.dataset.estado) : f.estados.delete(e.target.dataset.estado);
-    if (e.target.id === "mapa-retraso") f.soloRetraso = e.target.checked;
-    if (e.target.id === "mapa-estaciones") { f.estaciones = e.target.checked; pintarEstaciones(); }
-    if (e.target.id === "mapa-vias") { f.vias = e.target.checked; f.vias ? capaVias.addTo(mapa) : capaVias.remove(); }
-    actualizar();
+  mapa.on("dragstart", () => {
+    if (estado.seguir) {
+      estado.seguir = false;
+      pintarBarraSeguir();
+      acciones.seguirCambiado?.();
+    }
   });
-  filtros.querySelector("#mapa-buscar").addEventListener("input", (e) => { estado.filtros.texto = e.target.value.trim(); actualizar(); });
-  pintarEstaciones();
-  setTimeout(() => mapa && mapa.invalidateSize(), 50);
+  clearInterval(reloj);
+  reloj = setInterval(() => { pintarBarraSeguir(); pintarPie(); }, 1000);
+  setTimeout(() => mapa && mapa.invalidateSize(), 60);
 }
 
-async function pintarEstaciones() {
-  if (!mapa) return;
-  if (!estado.filtros.estaciones) {
-    if (capaEstaciones) capaEstaciones.remove();
-    return;
-  }
-  if (!capaEstaciones) {
-    try {
-      const estaciones = await api("/red/estaciones?servicio=ld");
-      capaEstaciones = L.layerGroup(estaciones.map((e) => L.circleMarker([e.lat, e.lon], { radius: 2.5, color: "#69757f", weight: 1, fillColor: "#98a3ad", fillOpacity: 0.8 })
-        .bindTooltip(esc(e.nombre), { direction: "top" })
-        .on("click", () => acciones.irAEstacion(e))));
-    } catch (error) {
-      return;
+function aplicarCapas() {
+  const c = estado.capas;
+  const tono = fondo.tono;
+  red.mostrar(c.red, tono);
+  vias.mostrar(c.vias);
+  estaciones.mostrar(c.estaciones, tono);
+  $("mapa-leyenda").innerHTML = leyenda();
+}
+
+function conectarControles(destino) {
+  const panel = $("panel-mapa");
+  L.DomEvent.disableClickPropagation(panel);
+  L.DomEvent.disableScrollPropagation(panel);
+  [$("panel-capas"), destino.querySelector(".herramientas-mapa"), $("barra-seguir"), $("mapa-leyenda")].forEach((n) => {
+    L.DomEvent.disableClickPropagation(n);
+    L.DomEvent.disableScrollPropagation(n);
+  });
+  $("mapa-plegar").onclick = () => panel.classList.toggle("plegado");
+  $("mapa-categorias").onclick = (e) => alternar(e, "categoria", estado.filtros.categorias);
+  $("mapa-estados").onclick = (e) => alternar(e, "estado", estado.filtros.estados);
+  $("mapa-retraso").onchange = (e) => { estado.filtros.soloRetraso = e.target.checked; actualizar(); };
+  const buscar = $("mapa-buscar");
+  buscar.addEventListener("input", () => {
+    estado.filtros.texto = buscar.value.trim();
+    actualizar();
+    clearTimeout(esperaBusqueda);
+    esperaBusqueda = setTimeout(() => sugerir(buscar.value.trim()), 200);
+  });
+  buscar.addEventListener("focus", () => sugerir(buscar.value.trim()));
+  buscar.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("mapa-sugerencias").querySelector("[data-tren], [data-estacion]")?.click();
+    if (e.key === "Escape") $("mapa-sugerencias").hidden = true;
+  });
+  document.addEventListener("click", cerrarSugerencias);
+  $("mapa-sugerencias").onclick = (e) => {
+    const tren = e.target.closest("[data-tren]");
+    const est = e.target.closest("[data-estacion]");
+    $("mapa-sugerencias").hidden = true;
+    if (tren) {
+      buscar.value = "";
+      estado.filtros.texto = "";
+      actualizar();
+      acciones.abrirDetalle(tren.dataset.tren);
+      const p = capaTrenes.posicion(tren.dataset.tren);
+      if (p) mapa.flyTo(p, Math.max(mapa.getZoom(), 10), { duration: 1 });
     }
+    if (est) {
+      const [lat, lon] = est.dataset.estacion.split(",").map(Number);
+      mapa.flyTo([lat, lon], 13, { duration: 1 });
+      if (!estado.capas.estaciones) { estado.capas.estaciones = true; guardarCapas(); aplicarCapas(); $("panel-capas").innerHTML = panelCapas(); }
+    }
+  };
+  $("mapa-boton-capas").onclick = () => {
+    $("panel-capas").hidden = !$("panel-capas").hidden;
+    $("mapa-boton-capas").classList.toggle("activo", !$("panel-capas").hidden);
+  };
+  $("panel-capas").onclick = (e) => {
+    const boton = e.target.closest("[data-fondo]");
+    if (!boton) return;
+    estado.capas.base = boton.dataset.fondo;
+    guardarCapas();
+    fondo.poner(estado.capas.base);
+    aplicarCapas();
+    $("panel-capas").querySelectorAll("[data-fondo]").forEach((b) => b.classList.toggle("activo", b === boton));
+  };
+  $("panel-capas").onchange = (e) => {
+    const clave = e.target.dataset.capa;
+    if (!clave) return;
+    estado.capas[clave] = e.target.checked;
+    guardarCapas();
+    aplicarCapas();
+  };
+  $("mapa-mas").onclick = () => mapa.zoomIn();
+  $("mapa-menos").onclick = () => mapa.zoomOut();
+  $("mapa-espana").onclick = () => { estado.seguir = false; pintarBarraSeguir(); mapa.flyToBounds(ESPANA, { ...MARGEN_ESPANA, duration: 1 }); };
+  $("barra-seguir").onclick = (e) => {
+    const accion = e.target.closest("[data-accion]")?.dataset.accion;
+    if (accion === "parar") seguir(false);
+    if (accion === "seguir") seguir(true);
+    if (accion === "ficha") acciones.abrirDetalle(estado.detalleId);
+  };
+}
+
+function cerrarSugerencias(e) {
+  const caja = $("mapa-sugerencias");
+  if (caja && !e.target.closest(".buscador")) caja.hidden = true;
+}
+
+function alternar(evento, tipo, conjunto) {
+  const boton = evento.target.closest(`[data-${tipo}]`);
+  if (!boton) return;
+  const clave = boton.dataset[tipo];
+  const todos = tipo === "categoria" ? Object.keys(CATEGORIAS) : Object.keys(ESTADOS);
+  if (evento.altKey || evento.detail === 2) {
+    conjunto.clear();
+    conjunto.add(clave);
+  } else if (conjunto.has(clave)) {
+    conjunto.delete(clave);
+    if (!conjunto.size) todos.forEach((t) => conjunto.add(t));
+  } else {
+    conjunto.add(clave);
   }
-  if (mapa && estado.filtros.estaciones) capaEstaciones.addTo(mapa);
+  boton.parentElement.querySelectorAll(`[data-${tipo}]`).forEach((b) => b.classList.toggle("activo", conjunto.has(b.dataset[tipo])));
+  actualizar();
+}
+
+async function sugerir(texto) {
+  const caja = $("mapa-sugerencias");
+  if (!caja) return;
+  if (texto.length < 2) { caja.hidden = true; return; }
+  const buscado = texto.toLowerCase();
+  const trenes = estado.trenes.filter((t) => t.lat !== null && [t.numero, t.titulo, t.linea, t.destino, t.origen].some((v) => String(v || "").toLowerCase().includes(buscado))).slice(0, 6);
+  let lista = [];
+  try { lista = (await api(`/red/estaciones/buscar?q=${encodeURIComponent(texto)}`)).slice(0, 5); } catch (error) { lista = []; }
+  if ($("mapa-buscar")?.value.trim() !== texto) return;
+  caja.innerHTML = (trenes.length ? `<h5>Trenes</h5>${trenes.map((t) => `
+      <button type="button" data-tren="${esc(t.id)}"><i class="punto-color" style="background:${colorTren(t)}"></i>
+        <span><b>${esc(t.titulo)}</b><small>${esc(t.origen ? `${t.origen} → ${t.destino}` : t.destino || "")}</small></span>${textoRetraso(t.retraso_min)}</button>`).join("")}` : "")
+    + (lista.length ? `<h5>Estaciones</h5>${lista.map((e) => `
+      <button type="button" data-estacion="${e.lat},${e.lon}">${icono("estacion")}<span><b>${esc(e.nombre)}</b><small>${e.servicios.map((s) => (s === "ld" ? "AV/LD/MD" : "Cercanías")).join(" · ")}</small></span></button>`).join("")}` : "")
+    || '<p class="tenue">Sin resultados</p>';
+  caja.hidden = false;
+}
+
+function mostrarTarjeta(tren, punto) {
+  const tarjeta = $("mapa-tarjeta");
+  if (!tarjeta) return;
+  if (!tren || !punto) { tarjeta.hidden = true; return; }
+  const recorrido = tren.origen && tren.destino ? `${esc(tren.origen)} → ${esc(tren.destino)}` : esc(tren.destino || "Recorrido sin publicar");
+  tarjeta.innerHTML = `
+    <div class="tarjeta-titulo">${chipLinea(tren)}<b>${esc(tren.titulo)}</b>${chipCategoria(tren)}</div>
+    <div class="tarjeta-ruta">${recorrido}</div>
+    <div class="tarjeta-datos">
+      <span>${chipEstado(tren.estado)}</span><span>${textoRetraso(tren.retraso_min)}</span><span>${velocidadTexto(tren)}</span>
+    </div>
+    ${tren.estacion_siguiente ? `<div class="tarjeta-pie">Próxima: <b>${esc(tren.estacion_siguiente)}</b>${tren.hora_llegada_siguiente ? ` · ${hora(tren.hora_llegada_siguiente)}` : ""}${tren.via ? ` · vía ${esc(tren.via)}` : ""}</div>` : ""}`;
+  tarjeta.hidden = false;
+  const ancho = tarjeta.offsetWidth, alto = tarjeta.offsetHeight;
+  const contenedor = $("mapa-contenedor").getBoundingClientRect();
+  const x = punto.x + 18 + ancho > contenedor.width ? punto.x - ancho - 18 : punto.x + 18;
+  const y = Math.max(8, Math.min(contenedor.height - alto - 8, punto.y - alto / 2));
+  tarjeta.style.transform = `translate(${x}px, ${y}px)`;
+}
+
+function desplazado(latlng, zoom) {
+  const panel = document.getElementById("panel-detalle");
+  const ancho = panel && !panel.hidden ? panel.offsetWidth : 0;
+  if (!ancho) return latlng;
+  return mapa.unproject(mapa.project(latlng, zoom).add([ancho / 2, 0]), zoom);
+}
+
+function seguirFotograma() {
+  if (!estado.seguir || !estado.detalleId || volando || !mapa) return;
+  const p = capaTrenes.posicion(estado.detalleId);
+  if (!p) return;
+  const centro = desplazado(p, mapa.getZoom());
+  const actual = mapa.latLngToContainerPoint(mapa.getCenter());
+  const deseado = mapa.latLngToContainerPoint(centro);
+  if (Math.hypot(actual.x - deseado.x, actual.y - deseado.y) > 0.6) mapa.setView(centro, mapa.getZoom(), { animate: false });
+}
+
+export function seguir(activar) {
+  if (!mapa || !estado.detalleId) return;
+  estado.seguir = activar;
+  pintarBarraSeguir();
+  acciones.seguirCambiado?.();
+  if (!activar) return;
+  const p = capaTrenes.posicion(estado.detalleId);
+  if (!p) return;
+  const zoom = Math.max(mapa.getZoom(), ZOOM_SEGUIR);
+  volando = true;
+  mapa.once("moveend", () => { volando = false; });
+  mapa.flyTo(desplazado(p, zoom), zoom, { duration: 1.2 });
+}
+
+function ajustarLateral() {
+  const contenedor = $("mapa-contenedor");
+  if (!contenedor) return;
+  const ancho = ["panel-detalle", "panel-alertas"].map((id) => document.getElementById(id)).filter((p) => p && !p.hidden).reduce((m, p) => Math.max(m, p.offsetWidth), 0);
+  contenedor.style.setProperty("--derecha", `${ancho}px`);
+}
+
+function pintarBarraSeguir() {
+  ajustarLateral();
+  const barra = $("barra-seguir");
+  if (!barra) return;
+  const tren = estado.detalleId ? trenPorId(estado.detalleId) : null;
+  if (!tren) { barra.hidden = true; return; }
+  barra.hidden = false;
+  barra.classList.toggle("activa", estado.seguir);
+  barra.innerHTML = `
+    <span class="barra-color" style="background:${colorTren(tren)}"></span>
+    <div class="barra-tren"><b>${esc(tren.titulo)}</b><small>${esc(tren.origen ? `${tren.origen} → ${tren.destino}` : tren.destino || "")}</small></div>
+    <div class="barra-dato"><small>Velocidad</small><b>${velocidadTexto(tren)}</b></div>
+    <div class="barra-dato"><small>Próxima parada</small><b>${esc(tren.estacion_siguiente || "-")}${tren.hora_llegada_siguiente ? ` · ${hora(tren.hora_llegada_siguiente)}` : ""}</b></div>
+    <div class="barra-dato"><small>Retraso</small><b>${textoRetraso(tren.retraso_min)}</b></div>
+    <div class="barra-acciones">
+      ${estado.seguir
+        ? `<button type="button" class="boton activo" data-accion="parar">${icono("seguir")}Siguiendo</button>`
+        : `<button type="button" class="boton primario" data-accion="seguir">${icono("seguir")}Seguir</button>`}
+    </div>`;
+}
+
+function pintarPie() {
+  const caja = $("mapa-estado");
+  if (!caja || !capaTrenes) return;
+  const e = estado.estadisticas;
+  caja.innerHTML = `<span class="punto-vivo ${e?.modo === "grabado" ? "" : "vivo"}"></span>${capaTrenes.visibles.size} de ${estado.trenes.length} trenes · datos de Renfe ${hace(e?.actualizado)}${e?.modo === "grabado" ? " · <b>modo grabado</b>" : ""}`;
 }
 
 export function actualizar() {
-  if (!mapa) return;
-  const visibles = estado.trenes.filter((t) => t.lat !== null && pasaFiltros(t));
-  const ids = new Set(visibles.map((t) => t.id));
-  for (const [id, marcador] of marcadores) {
-    if (!ids.has(id)) {
-      marcador.remove();
-      marcadores.delete(id);
-    }
-  }
-  for (const tren of visibles) {
-    let marcador = marcadores.get(tren.id);
-    if (!marcador) {
-      marcador = L.marker([tren.lat, tren.lon], { icon: icono(tren), riseOnHover: true })
-        .bindTooltip(textoTooltip(tren), { direction: "top", offset: [0, -8] })
-        .on("click", () => acciones.abrirDetalle(tren.id))
-        .addTo(mapa);
-      marcadores.set(tren.id, marcador);
-    } else {
-      marcador.setIcon(icono(tren));
-      marcador.setTooltipContent(textoTooltip(tren));
-      animar(marcador, L.latLng(tren.lat, tren.lon));
-    }
-    if (tren.id === estado.detalleId) marcador.setZIndexOffset(1000);
-  }
+  if (!mapa || !capaTrenes) return;
+  capaTrenes.datos(estado.trenes, pasaFiltros);
+  capaTrenes.seleccionar(estado.detalleId);
   document.querySelectorAll("[data-cuenta-categoria]").forEach((n) => { n.textContent = estado.trenes.filter((t) => t.categoria === n.dataset.cuentaCategoria).length; });
   document.querySelectorAll("[data-cuenta-estado]").forEach((n) => { n.textContent = estado.trenes.filter((t) => t.estado === n.dataset.cuentaEstado).length; });
-  const caja = document.getElementById("mapa-estado");
-  if (caja) caja.innerHTML = `${visibles.length} de ${estado.trenes.length} trenes en el mapa · datos de Renfe ${hace(estado.estadisticas?.actualizado)}${estado.estadisticas?.modo === "grabado" ? " · <b>modo grabado</b>" : ""}`;
-  if (estado.seguir && estado.detalleId) {
-    const tren = estado.trenes.find((t) => t.id === estado.detalleId);
-    if (tren) mapa.panTo([tren.lat, tren.lon]);
-  }
+  const recuento = $("mapa-recuento");
+  if (recuento) recuento.textContent = `${capaTrenes.visibles.size} de ${estado.trenes.length} visibles`;
+  pintarPie();
+  pintarBarraSeguir();
 }
 
 export function mostrarRecorrido(detalle) {
-  if (!mapa) return;
-  if (capaRecorrido) capaRecorrido.remove();
-  const capas = [];
-  if (detalle.trazado?.length) capas.push(L.polyline(detalle.trazado, { color: colorTren(detalle), weight: 3, opacity: 0.55 }));
-  if (detalle.historial?.length > 1) capas.push(L.polyline(detalle.historial, { color: "#dfe5ea", weight: 2, opacity: 0.8, dashArray: "4 4" }));
-  capaRecorrido = L.layerGroup(capas).addTo(mapa);
+  if (!mapa || !capaTrenes) return;
+  capaRecorrido.clearLayers();
+  const coordenadas = detalle.trazado?.length > 1 ? detalle.trazado : geometriaForma(detalle.forma);
+  const trazado = capaTrenes.ponerTrazado(detalle.id, coordenadas);
+  const color = colorTren(detalle);
+  const claro = fondo.tono === "claro";
+  if (trazado) {
+    const { antes, despues } = trazado.partir(detalle.lat, detalle.lon);
+    L.polyline(trazado.puntos, { color: claro ? "#ffffff" : "#05070a", weight: 9, opacity: 0.85, interactive: false }).addTo(capaRecorrido);
+    L.polyline(antes, { color: claro ? "#9aa5b1" : "#5d6875", weight: 4, opacity: 0.9, interactive: false, dashArray: "1 7", lineCap: "round" }).addTo(capaRecorrido);
+    L.polyline(despues, { color, weight: 5, opacity: 1, interactive: false }).addTo(capaRecorrido);
+  }
+  (detalle.recorrido || []).filter((p) => p.lat && p.lon).forEach((p) => {
+    L.circleMarker([p.lat, p.lon], { radius: 4.5, weight: 2, color: p.pasada ? "#5d6875" : color, fillColor: claro ? "#ffffff" : "#0a0d12", fillOpacity: 1 })
+      .bindTooltip(`<b>${esc(p.nombre || p.codigo)}</b>${p.estimada || p.llegada ? ` · ${esc(p.estimada || p.llegada)}` : ""}`, { direction: "top", offset: [0, -5], className: "tooltip-linea" })
+      .addTo(capaRecorrido);
+  });
+  capaTrenes.seleccionar(detalle.id);
+  pintarBarraSeguir();
 }
 
 export function limpiarRecorrido() {
-  if (capaRecorrido) capaRecorrido.remove();
-  capaRecorrido = null;
+  if (capaRecorrido) capaRecorrido.clearLayers();
+  if (capaTrenes) capaTrenes.seleccionar(null);
+  pintarBarraSeguir();
 }
 
 export function centrarEn(lat, lon, zoom = 11) {
-  if (mapa) mapa.flyTo([lat, lon], Math.max(mapa.getZoom(), zoom), { duration: 0.8 });
+  if (mapa) mapa.flyTo(desplazado(L.latLng(lat, lon), Math.max(mapa.getZoom(), zoom)), Math.max(mapa.getZoom(), zoom), { duration: 0.8 });
+}
+
+export function montado() {
+  return Boolean(mapa);
 }
 
 export function desmontar() {
+  clearInterval(reloj);
+  document.removeEventListener("click", cerrarSugerencias);
+  if (capaTrenes) capaTrenes.destruir();
   if (mapa) {
     vistaGuardada = { centro: mapa.getCenter(), zoom: mapa.getZoom() };
     mapa.remove();
   }
   mapa = null;
-  marcadores = new Map();
+  capaTrenes = null;
+  capaRecorrido = null;
+  estado.seguir = false;
 }

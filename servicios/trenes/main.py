@@ -18,7 +18,7 @@ app = crear_aplicacion("Trenes", "Posición, estado y retrasos de los trenes de 
 
 MODO = os.getenv("TRENES_FUENTES", "directo")
 CARPETA = Path(os.getenv("TRENES_CARPETA_GRABADA", "muestras/ultima"))
-INTERVALO = int(os.getenv("TRENES_INTERVALO", "20"))
+INTERVALO = int(os.getenv("TRENES_INTERVALO", "15"))
 
 clientes = ClientesTrenes()
 servicio = TrenesService(LectorFuentes(MODO, CARPETA), clientes)

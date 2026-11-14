@@ -1,6 +1,6 @@
 import { api, cerrarSesion, entrar, onCaducada, sesion } from "./api.js";
 import { acciones, estado } from "./estado.js";
-import { avisar, esc, hace, pintarIconos } from "./util.js";
+import { animarNumero, avisar, esc, hace, pintarIconos } from "./util.js";
 import * as alertas from "./vistas/alertas.js";
 import * as detalle from "./vistas/detalle.js";
 import * as estaciones from "./vistas/estaciones.js";
@@ -11,6 +11,14 @@ import * as trenes from "./vistas/trenes.js";
 const VISTAS = { mapa, trenes, estaciones, alertas, fuentes };
 const RAPIDOS = [["adrian.operador@trenops.es", "operador123", "Adrián · operador"], ["adrian.supervisor@trenops.es", "supervisor123", "Adrián · supervisor"]];
 const INTERVALO_MS = 10000;
+const KPIS = [
+  ["total", "En circulación"],
+  ["en_marcha", "En marcha"],
+  ["parado_estacion", "En estación"],
+  ["parado_via", "Parados en vía"],
+  ["puntualidad", "Puntualidad"],
+  ["retraso_medio", "Retraso medio"],
+];
 const $ = (id) => document.getElementById(id);
 
 let temporizador = null;
@@ -27,7 +35,7 @@ function mostrarAcceso() {
 }
 
 function prepararAcceso() {
-  $("usuarios-rapidos").innerHTML = RAPIDOS.map(([email, clave, texto]) => `<button type="button" class="boton fantasma" data-email="${email}" data-clave="${clave}">${texto}</button>`).join("");
+  $("usuarios-rapidos").innerHTML = RAPIDOS.map(([email, clave, texto]) => `<button type="button" class="boton" data-email="${email}" data-clave="${clave}">${texto}</button>`).join("");
   $("usuarios-rapidos").onclick = (e) => {
     const boton = e.target.closest("button");
     if (!boton) return;
@@ -46,6 +54,11 @@ function prepararAcceso() {
   };
 }
 
+function prepararCabecera() {
+  $("indicadores").innerHTML = KPIS.map(([clave, titulo]) => `
+    <div class="kpi" data-kpi="${clave}"><small>${titulo}</small><b data-valor="">-</b>${clave === "puntualidad" ? '<span class="kpi-barra"><i></i></span>' : ""}</div>`).join("");
+}
+
 async function iniciar(usuario) {
   estado.usuario = usuario;
   vistas = null;
@@ -53,12 +66,14 @@ async function iniciar(usuario) {
   $("aplicacion").hidden = false;
   $("usuario-nombre").textContent = usuario.nombre;
   $("usuario-rol").textContent = usuario.rol;
+  $("usuario-avatar").textContent = (usuario.nombre || "?").trim().charAt(0).toUpperCase();
+  prepararCabecera();
   cambiarVista();
   await refrescar();
   clearInterval(temporizador);
   clearInterval(reloj);
   temporizador = setInterval(refrescar, INTERVALO_MS);
-  reloj = setInterval(pintarReloj, 1000);
+  reloj = setInterval(pintarReloj, 250);
   pintarReloj();
 }
 
@@ -66,11 +81,11 @@ async function refrescar() {
   if (ocupado || !estado.usuario) return;
   ocupado = true;
   try {
-    const [lista, estadisticas, resumen, recientes] = await Promise.all([
-      api("/trenes/trenes"), api("/trenes/estadisticas"), api("/alertas/alertas/resumen"), api("/alertas/alertas?limite=60"),
+    const [lista, estadisticas, resumen, recientes, estadoFuentes] = await Promise.all([
+      api("/trenes/trenes"), api("/trenes/estadisticas"), api("/alertas/alertas/resumen"), api("/alertas/alertas?limite=60"), api("/trenes/fuentes"),
     ]);
     avisarNuevas(recientes);
-    Object.assign(estado, { trenes: lista, estadisticas, resumenAlertas: resumen, alertas: recientes });
+    Object.assign(estado, { trenes: lista, estadisticas, resumenAlertas: resumen, alertas: recientes, fuentes: estadoFuentes, ultimaLectura: Date.now() });
     pintar();
   } catch (error) {
     if (estado.usuario) avisar(error.message, "error");
@@ -92,6 +107,7 @@ function avisarNuevas(recientes) {
 
 function pintar() {
   pintarCabecera();
+  pintarNavegacion();
   pintarAlertas();
   VISTAS[estado.vista].actualizar();
   detalle.actualizar();
@@ -104,37 +120,52 @@ function pintarReloj() {
   const segundos = e?.actualizado ? (Date.now() - new Date(e.actualizado)) / 1000 : Infinity;
   const vivo = e?.modo === "directo" && segundos < 90;
   $("punto-vivo").className = `punto-vivo ${e?.modo === "grabado" ? "" : vivo ? "vivo" : "caido"}`;
-  $("reloj-estado").textContent = !e ? "conectando..." : e.modo === "grabado" ? "datos grabados" : vivo ? `en directo · ${hace(e.actualizado)}` : "sin datos recientes";
-}
-
-function indicador(titulo, valor, clase = "") {
-  return `<div class="indicador ${clase}"><small>${titulo}</small><b>${valor}</b></div>`;
+  $("reloj-estado").textContent = !e ? "conectando..." : e.modo === "grabado" ? "datos grabados" : vivo ? `En directo · Renfe ${hace(e.actualizado)}` : "sin datos recientes";
+  const avance = estado.ultimaLectura ? Math.min(1, (Date.now() - estado.ultimaLectura) / INTERVALO_MS) : 0;
+  $("progreso-ciclo").style.transform = `scaleX(${avance})`;
 }
 
 function pintarCabecera() {
   const e = estado.estadisticas;
-  if (e) {
-    const parados = e.por_estado.parado_via;
-    $("indicadores").innerHTML = [
-      indicador("En circulación", e.total),
-      indicador("En marcha", e.por_estado.en_marcha),
-      indicador("Parados en estación", e.por_estado.parado_estacion),
-      indicador("Parados en vía", parados, parados ? "malo" : "bueno"),
-      indicador("Puntualidad (≤5 min)", `${e.puntualidad}%`, e.puntualidad >= 85 ? "bueno" : e.puntualidad >= 70 ? "regular" : "malo"),
-      indicador("Retraso medio", `${e.retraso_medio} min`, e.retraso_medio > 10 ? "regular" : ""),
-      indicador("Retraso ≥30 min", e.retraso_grave, `extra ${e.retraso_grave ? "regular" : ""}`),
-      indicador("Avisos Renfe", e.avisos_renfe, "extra"),
-    ].join("");
+  if (!e) return;
+  const valores = {
+    total: e.total, en_marcha: e.por_estado.en_marcha, parado_estacion: e.por_estado.parado_estacion,
+    parado_via: e.por_estado.parado_via, puntualidad: e.puntualidad, retraso_medio: e.retraso_medio,
+  };
+  for (const [clave] of KPIS) {
+    const caja = document.querySelector(`[data-kpi="${clave}"]`);
+    if (!caja) continue;
+    const formato = clave === "puntualidad" ? (v) => `${Math.round(v)}%` : clave === "retraso_medio" ? (v) => `${v.toFixed(1)} min` : undefined;
+    animarNumero(caja.querySelector("b"), valores[clave], formato);
   }
+  const via = document.querySelector('[data-kpi="parado_via"]');
+  via.className = `kpi ${e.por_estado.parado_via ? "malo" : "bueno"}`;
+  const puntual = document.querySelector('[data-kpi="puntualidad"]');
+  puntual.className = `kpi ${e.puntualidad >= 85 ? "bueno" : e.puntualidad >= 70 ? "regular" : "malo"}`;
+  puntual.querySelector(".kpi-barra i").style.width = `${e.puntualidad}%`;
+  document.querySelector('[data-kpi="retraso_medio"]').className = `kpi ${e.retraso_medio > 10 ? "regular" : ""}`;
   const sinLeer = estado.resumenAlertas?.sin_leer || 0;
   $("contador-alertas").hidden = sinLeer === 0;
   $("contador-alertas").textContent = sinLeer > 99 ? "99+" : sinLeer;
 }
 
+function pintarNavegacion() {
+  $("insignia-trenes").textContent = estado.trenes.length || "";
+  const sinLeer = estado.resumenAlertas?.sin_leer || 0;
+  $("insignia-alertas").hidden = sinLeer === 0;
+  $("insignia-alertas").textContent = sinLeer > 99 ? "99+" : sinLeer;
+  const lista = estado.fuentes?.fuentes || [];
+  const caidas = lista.filter((f) => !f.disponible).length;
+  $("estado-fuentes").className = `estado-fuentes ${!lista.length ? "" : caidas ? "mal" : "bien"}`;
+  $("estado-fuentes").title = caidas ? `${caidas} fuentes sin datos` : "Todas las fuentes funcionan";
+  $("nav-modo").textContent = estado.estadisticas?.modo === "grabado" ? "modo grabado" : "en directo";
+  $("nav-modo").className = `modo ${estado.estadisticas?.modo === "grabado" ? "grabado" : ""}`;
+}
+
 function pintarAlertas() {
   if ($("panel-alertas").hidden) return;
-  $("lista-alertas").innerHTML = estado.alertas.map((a) => `<div class="alerta ${esc(a.nivel)} ${a.leida ? "leida" : ""}"><b>${esc(a.titulo)}</b>${esc(a.mensaje)}<small>${hace(a.fecha)} · ${esc(a.tipo)}</small></div>`).join("")
-    || '<p class="suave">Sin alertas</p>';
+  $("lista-alertas").innerHTML = estado.alertas.map((a) => `<div class="alerta ${esc(a.nivel)} ${a.leida ? "leida" : ""}" ${a.tren_id ? `data-tren="${esc(a.tren_id)}"` : ""}><b>${esc(a.titulo)}</b><p>${esc(a.mensaje)}</p><small>${hace(a.fecha)} · ${esc(a.tipo)}</small></div>`).join("")
+    || '<p class="vacio">Sin alertas</p>';
 }
 
 function cambiarVista() {
@@ -143,16 +174,32 @@ function cambiarVista() {
   if (estado.vista === "mapa" && nueva !== "mapa") mapa.desmontar();
   estado.vista = nueva;
   document.querySelectorAll("#navegacion a").forEach((a) => a.classList.toggle("activa", a.dataset.vista === estado.vista));
-  VISTAS[estado.vista].montar($("vista"));
+  const contenedor = $("vista");
+  contenedor.classList.remove("entrando");
+  void contenedor.offsetWidth;
+  contenedor.classList.add("entrando");
+  VISTAS[estado.vista].montar(contenedor);
   VISTAS[estado.vista].actualizar();
+  if (nueva === "mapa" && estado.detalle) mapa.mostrarRecorrido(estado.detalle);
 }
 
 function abrirDetalle(id) {
+  if (!id) return;
+  if (estado.detalleId !== id) {
+    estado.seguir = false;
+    estado.detalle = null;
+  }
   estado.detalleId = id;
   $("panel-alertas").hidden = true;
   $("panel-detalle").hidden = false;
-  $("detalle-cuerpo").innerHTML = '<div class="detalle"><p class="tenue">Cargando...</p></div>';
+  if (!estado.detalle) $("detalle-cuerpo").innerHTML = '<div class="detalle"><div class="cargando"></div></div>';
   detalle.actualizar();
+  if (estado.vista === "mapa") mapa.actualizar();
+}
+
+function cerrarDetalle() {
+  $("panel-detalle").hidden = true;
+  detalle.cerrar();
   if (estado.vista === "mapa") mapa.actualizar();
 }
 
@@ -169,23 +216,30 @@ pintarIconos();
 window.addEventListener("hashchange", cambiarVista);
 $("salir").onclick = () => { cerrarSesion(); estado.usuario = null; mostrarAcceso(); };
 $("boton-alertas").onclick = () => {
-  $("panel-detalle").hidden = true;
-  detalle.cerrar();
+  cerrarDetalle();
   $("panel-alertas").hidden = !$("panel-alertas").hidden;
   pintarAlertas();
+};
+$("lista-alertas").onclick = (e) => {
+  const tren = e.target.closest("[data-tren]");
+  if (tren) abrirDetalle(tren.dataset.tren);
 };
 $("leer-alertas").onclick = async () => { await api("/alertas/alertas/leidas", { method: "PATCH" }); refrescar(); };
 document.addEventListener("click", (e) => {
   const cerrar = e.target.closest("[data-cerrar]");
   if (!cerrar) return;
-  $(cerrar.dataset.cerrar).hidden = true;
-  if (cerrar.dataset.cerrar === "panel-detalle") detalle.cerrar();
+  if (cerrar.dataset.cerrar === "panel-detalle") cerrarDetalle();
+  else $(cerrar.dataset.cerrar).hidden = true;
 });
 document.addEventListener("keydown", (e) => {
-  if (e.key !== "Escape") return;
-  $("panel-detalle").hidden = true;
-  $("panel-alertas").hidden = true;
-  detalle.cerrar();
+  if (e.key === "Escape") {
+    $("panel-alertas").hidden = true;
+    if (!$("panel-detalle").hidden) cerrarDetalle();
+  }
+  if (e.key === "/" && estado.vista === "mapa" && document.activeElement?.tagName !== "INPUT") {
+    e.preventDefault();
+    $("mapa-buscar")?.focus();
+  }
 });
 onCaducada(() => { estado.usuario = null; mostrarAcceso(); avisar("La sesión ha caducado: vuelve a entrar", "aviso"); });
 

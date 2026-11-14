@@ -22,12 +22,12 @@ flowchart TB
     end
     WEB --> NGINX
     NGINX --> US & RED & TR & AL
-    TR -->|cada 20 s| VISOR & RT
+    TR -->|cada 15 s| VISOR & RT
     RED -->|al arrancar, con caché de 24 h| ZIP
     RED --- VOL
     TR -->|POST /resolver| RED
     TR -->|POST /alertas, PUT /avisos-renfe| AL
-    WEB -.->|teselas| OSM[OpenStreetMap<br>OpenRailwayMap]
+    WEB -.->|teselas| OSM[Esri, IGN<br>OpenStreetMap, OpenRailwayMap]
 ```
 
 | Decisión | Por qué |
@@ -43,7 +43,7 @@ flowchart TB
 
 ```mermaid
 sequenceDiagram
-    participant B as bucle (cada 20 s)
+    participant B as bucle (cada 15 s)
     participant T as TrenesService
     participant F as LectorFuentes
     participant R as red
@@ -61,6 +61,30 @@ sequenceDiagram
 ```
 
 Si una fuente falla, el ciclo sigue con las demás y los trenes conservan su última posición hasta que pasan 5 minutos y se marcan como sin señal.
+
+## Red de líneas del mapa
+
+```mermaid
+flowchart LR
+    ST[stop_times de AV/LD/MD] --> PAT[recorridos distintos<br>por producto]
+    PAT --> TR[tramos entre paradas seguidas<br>categoría más rápida]
+    TR --> QA[quitar atajos<br>si hay un rodeo hasta 1,25 veces<br>o 1,6 por la misma red]
+    QA --> CAD[encadenar tramos<br>en líneas]
+    SH[shapes de Cercanías] --> SIM[simplificar a 12 m<br>y quitar sentidos repetidos]
+    CAD --> MAPA[GET /red/mapa]
+    SIM --> MAPA
+```
+
+Así un AVE Madrid-Barcelona sin paradas no dibuja una recta que cruce media España: la red ya tiene el camino por Guadalajara, Calatayud, Zaragoza y Lleida. El resultado son unas 230 líneas y 12.000 puntos (unos 90 KB comprimidos), que el panel descarga una vez.
+
+## Movimiento de los trenes en el panel
+
+| Paso | Qué hace |
+|---|---|
+| Lectura | Cada 10 s el panel pide la lista de trenes con su posición, la hora de esa posición, la velocidad y el rumbo |
+| Predicción | En cada fotograma calcula dónde debería estar ya el tren: avanza `velocidad × tiempo desde la posición` (como mucho 45 s), en línea recta o por su vía si es el tren elegido |
+| Corrección | Si la posición nueva no coincide con la predicha, el tren se desliza hasta ella en menos de un segundo en lugar de saltar |
+| Dibujo | Un único lienzo para todos los trenes; flechas para los que están en marcha y puntos para los parados |
 
 ## Estados del tren
 
@@ -136,11 +160,12 @@ Todas las rutas necesitan `Authorization: Bearer <token>` salvo el login y `/hea
 | red | `GET /estaciones?servicio=ld` | cualquiera | Estaciones, filtrables por servicio |
 | red | `GET /estaciones/buscar?q=` | cualquiera | Búsqueda sin tildes |
 | red | `GET /estaciones/{codigo}`, `GET /lineas` | cualquiera | Una estación y las líneas de Cercanías |
-| red | `POST /resolver` | cualquiera | Nombres de varias estaciones y viajes de una vez |
+| red | `GET /mapa` | cualquiera | Red de líneas para el mapa: tramos de AV, LD y MD y trazados de Cercanías |
+| red | `POST /resolver` | cualquiera | Nombres de varias estaciones y viajes de una vez (con el trazado de cada viaje de Cercanías) |
 | red | `POST /recargar` | supervisor | Vuelve a descargar los horarios |
 | trenes | `GET /trenes?categoria=&estado=&q=&retraso_min=` | cualquiera | Lista filtrada |
 | trenes | `GET /trenes/{id}` | cualquiera | Ficha con recorrido y trazado |
-| trenes | `GET /estadisticas`, `GET /fuentes`, `GET /avisos` | cualquiera | Indicadores, estado de las fuentes y avisos |
+| trenes | `GET /estadisticas`, `GET /fuentes`, `GET /avisos` | cualquiera | Indicadores, estado de las fuentes (con latencia e historial de lecturas) y avisos |
 | trenes | `GET /estaciones/{codigo}/paso` | cualquiera | Próximos trenes por una estación |
 | trenes | `POST /actualizar` | supervisor | Fuerza una lectura |
 | alertas | `GET /alertas`, `GET /alertas/resumen` | cualquiera | Alertas y contador de no leídas |

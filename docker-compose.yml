@@ -34,7 +34,7 @@ services:
       ROOT_PATH: /api/trenes
       TRENES_FUENTES: ${TRENES_FUENTES:-directo}
       TRENES_CARPETA_GRABADA: /app/muestras/ultima
-      TRENES_INTERVALO: ${TRENES_INTERVALO:-20}
+      TRENES_INTERVALO: ${TRENES_INTERVALO:-15}
     ports: ["8093:8000"]
 
   alertas:

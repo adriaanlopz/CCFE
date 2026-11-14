@@ -90,6 +90,11 @@ def lineas(_: UsuarioToken = Depends(usuario_actual), red: RedService = Depends(
     return sorted(vistas.values(), key=lambda l: (l["nucleo"], l["nombre"]))
 
 
+@app.get("/mapa", tags=["red"])
+def mapa(_: UsuarioToken = Depends(usuario_actual), red: RedService = Depends(get_servicio)):
+    return red.mapa
+
+
 @app.post("/resolver", tags=["red"])
 def resolver(datos: Resolver, _: UsuarioToken = Depends(usuario_actual), red: RedService = Depends(get_servicio)):
     return red.resolver(datos.estaciones, datos.viajes)
