@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: "22"
       - name: Sintaxis del panel
-        run: for f in frontend/web/js/*.js frontend/web/js/vistas/*.js; do node --experimental-default-type=module --check "$f"; done
+        run: for f in frontend/web/js/*.js frontend/web/js/vistas/*.js frontend/web/js/mapa/*.js; do node --experimental-default-type=module --check "$f"; done
 
   imagenes:
     runs-on: ubuntu-latest

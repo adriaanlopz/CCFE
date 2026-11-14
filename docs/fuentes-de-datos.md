@@ -1,4 +1,4 @@
-# Fuentes de datos de TrenOps
+# Fuentes de datos de CCFE
 
 Investigación del 14 de noviembre de 2026. Todas las direcciones se han probado y responden.
 
@@ -14,14 +14,14 @@ Investigación del 14 de noviembre de 2026. Todas las direcciones se han probado
 
 ## Datos fijos (horarios GTFS)
 
-| Fuente | Dirección | Uso en TrenOps |
+| Fuente | Dirección | Uso en CCFE |
 |---|---|---|
 | GTFS de Alta Velocidad, Larga y Media Distancia | `https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip` (unos 0,7 MB) | Nombre y coordenadas de unas 1.000 estaciones; los códigos coinciden con los del visor (17000 = Madrid-Chamartín) |
 | GTFS de Cercanías | `https://ssl.renfe.com/ftransit/Fichero_CER_FOMENTO/fomento_transit.zip` (unos 15 MB) | Estaciones de Cercanías, 277 líneas con su color oficial y 130.000 viajes para saber a qué línea pertenece cada `tripId` |
 
 ## Detalles que hay que tratar
 
-| Detalle | Qué pasa | Cómo lo resuelve TrenOps |
+| Detalle | Qué pasa | Cómo lo resuelve CCFE |
 |---|---|---|
 | Sin CORS | Los ficheros de Renfe no se pueden leer desde el navegador de otra web | Los lee un microservicio en el servidor y el panel solo habla con nuestras APIs |
 | Retrasos al pasar la medianoche | El GTFS-RT puede dar retrasos de casi −24 h (por ejemplo −85.740 s) | Se corrigen sumando o restando un día si superan 12 h |
@@ -44,7 +44,7 @@ Investigación del 14 de noviembre de 2026. Todas las direcciones se han probado
 ## Licencia y uso responsable
 
 - Los GTFS y GTFS-RT de Renfe se publican como datos abiertos en [data.renfe.com](https://data.renfe.com) con licencia CC BY 4.0: hay que citar a Renfe como fuente.
-- Los ficheros del visor de Larga Distancia son los que usa la web pública de Renfe; no son un servicio documentado y pueden cambiar sin aviso. TrenOps los consulta desde un único servicio cada 15 s (configurable con `TRENES_INTERVALO`), nunca desde el navegador.
+- Los ficheros del visor de Larga Distancia son los que usa la web pública de Renfe; no son un servicio documentado y pueden cambiar sin aviso. CCFE los consulta desde un único servicio cada 15 s (configurable con `TRENES_INTERVALO`), nunca desde el navegador.
 - Proyecto educativo y sin ánimo de lucro.
 
 ## Proyectos de referencia

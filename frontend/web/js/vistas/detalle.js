@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { acciones, estado } from "../estado.js";
-import { chipCategoria, chipEstado, chipLinea, esc, graficaSerie, hace, hora, icono, textoRetraso, velocidadTexto } from "../util.js";
+import { avisar, chipCategoria, chipEstado, chipLinea, esc, graficaSerie, hace, hora, icono, textoRetraso, velocidadTexto } from "../util.js";
 import * as mapa from "./mapa.js";
 
 const $ = (id) => document.getElementById(id);
@@ -34,6 +34,101 @@ function cuentaAtras(minutos) {
   return `en ${Math.floor(minutos / 60)} h ${minutos % 60} min`;
 }
 
+const DURACIONES = [3, 5, 10, 15, 20, 30];
+
+function horaPorDefecto(detalle) {
+  const base = detalle.hora_llegada_siguiente ? new Date(detalle.hora_llegada_siguiente) : new Date(Date.now() + 5 * 60000);
+  return `${String(base.getHours()).padStart(2, "0")}:${String(base.getMinutes()).padStart(2, "0")}`;
+}
+
+function llegadaIso(horaTexto) {
+  const [h, m] = horaTexto.split(":").map(Number);
+  const ahora = new Date();
+  const fecha = new Date(ahora);
+  fecha.setHours(h, m, 0, 0);
+  if (fecha - ahora < -12 * 3600000) fecha.setDate(fecha.getDate() + 1);
+  const dos = (n) => String(n).padStart(2, "0");
+  return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}T${dos(fecha.getHours())}:${dos(fecha.getMinutes())}:00`;
+}
+
+function seccionIncidencias(detalle) {
+  if (!detalle.incidencias?.length) return "";
+  return `<div class="seccion seccion-incidencias"><h4>Incidencias que le afectan</h4>
+    ${detalle.incidencias.map((i) => `<div class="incidencia-tren g-${esc(i.gravedad)}"><b>${esc(i.titulo)}</b><span>${esc(i.tipo_texto || "")} · ${esc(i.tramo || "")}</span><small>${esc(i.motivo || "")} · +${i.retraso_estimado} min estimados</small></div>`).join("")}
+  </div>`;
+}
+
+async function cargarVia(detalle) {
+  const caja = $("det-via");
+  if (!caja) return;
+  if (!detalle.codigo_siguiente || !detalle.estacion_siguiente) {
+    caja.innerHTML = '<h4>Vía de llegada</h4><p class="tenue">Este tren no tiene próxima estación conocida.</p>';
+    return;
+  }
+  let asignaciones = [];
+  try { asignaciones = await api(`/asignaciones/asignaciones?tren_id=${encodeURIComponent(detalle.id)}`); } catch (error) { asignaciones = []; }
+  pintarVia(detalle, asignaciones.find((a) => a.estacion === detalle.codigo_siguiente) || null);
+}
+
+function pintarVia(detalle, actual, mensaje = "", conflictos = []) {
+  const caja = $("det-via");
+  if (!caja) return;
+  const horaInicial = actual ? hora(actual.llegada) : horaPorDefecto(detalle);
+  const minutos = actual?.minutos || 5;
+  caja.innerHTML = `<h4>Vía de llegada en ${esc(detalle.estacion_siguiente)}</h4>
+    ${actual ? `<div class="via-actual"><span class="via-numero">${esc(actual.via)}</span><div><b>Vía ${esc(actual.via)} asignada</b><small>${hora(actual.llegada)} a ${hora(actual.salida)} · por ${esc(actual.asignada_por)}</small></div></div>` : '<p class="tenue">Sin vía asignada todavía.</p>'}
+    <form id="det-form-via" class="fila-via">
+      <input id="det-via-num" placeholder="Vía" maxlength="10" value="${esc(actual?.via || "")}" required>
+      <input id="det-via-hora" type="time" value="${horaInicial}" ${actual ? "disabled" : ""} required>
+      <select id="det-via-min">${DURACIONES.map((d) => `<option value="${d}" ${d === minutos ? "selected" : ""}>${d} min</option>`).join("")}</select>
+      <button class="boton primario mini" type="submit">${actual ? "Cambiar" : "Asignar"}</button>
+      ${actual ? '<button type="button" class="boton mini fantasma" id="det-via-quitar">Quitar</button>' : ""}
+    </form>
+    <div class="vias-libres" id="det-vias-libres"></div>
+    ${mensaje ? `<div class="mensaje-via ${conflictos.length ? "conflicto" : ""}">${mensaje}${conflictos.length ? `<ul>${conflictos.map((c) => `<li>Vía ${esc(c.via)} ocupada por <b>${esc(c.tren)}</b> de ${hora(c.llegada)} a ${hora(c.salida)}</li>`).join("")}</ul><button type="button" class="boton mini" id="det-via-forzar">Asignar igualmente</button>` : ""}</div>` : ""}`;
+  const libres = async () => {
+    try {
+      const llegada = actual ? actual.llegada : llegadaIso($("det-via-hora").value);
+      const datos = await api(`/asignaciones/estaciones/${encodeURIComponent(detalle.codigo_siguiente)}/vias-libres?llegada=${encodeURIComponent(llegada)}&minutos=${$("det-via-min").value}`);
+      const zona = $("det-vias-libres");
+      if (zona) zona.innerHTML = datos.libres.length ? `<small>Vías libres:</small>${datos.libres.map((v) => `<button type="button" class="chip-via" data-via="${esc(v)}">${esc(v)}</button>`).join("")}` : '<small>No queda ninguna vía libre de la 1 a la 10 en ese horario.</small>';
+    } catch (error) {}
+  };
+  libres();
+  $("det-via-hora").onchange = libres;
+  $("det-via-min").onchange = libres;
+  $("det-vias-libres").onclick = (e) => {
+    const chip = e.target.closest("[data-via]");
+    if (chip) $("det-via-num").value = chip.dataset.via;
+  };
+  const enviar = async (forzar) => {
+    const via = $("det-via-num").value.trim();
+    const minutosElegidos = Number($("det-via-min").value);
+    const horaElegida = $("det-via-hora").value;
+    try {
+      const resultado = actual
+        ? await api(`/asignaciones/asignaciones/${encodeURIComponent(actual.id)}`, { method: "PATCH", body: { via, minutos: minutosElegidos, forzar } })
+        : await api("/asignaciones/asignaciones", { method: "POST", body: { estacion: detalle.codigo_siguiente, estacion_nombre: detalle.estacion_siguiente, via, tren_id: detalle.id, tren: detalle.titulo, llegada: llegadaIso($("det-via-hora").value), minutos: minutosElegidos, forzar } });
+      avisar(`${detalle.titulo}: vía ${resultado.via} en ${resultado.estacion_nombre}`, "info");
+      pintarVia(detalle, resultado);
+    } catch (error) {
+      pintarVia(detalle, actual, esc(error.message), error.datos?.conflictos || []);
+      const campo = $("det-via-num");
+      if (campo) campo.value = via;
+      if ($("det-via-hora") && !actual) $("det-via-hora").value = horaElegida;
+      if ($("det-via-min")) $("det-via-min").value = String(minutosElegidos);
+      const forzarBoton = $("det-via-forzar");
+      if (forzarBoton) forzarBoton.onclick = () => { $("det-via-num").value = via; enviar(true); };
+    }
+  };
+  $("det-form-via").onsubmit = (e) => { e.preventDefault(); enviar(false); };
+  const quitar = $("det-via-quitar");
+  if (quitar) quitar.onclick = async () => {
+    try { await api(`/asignaciones/asignaciones/${encodeURIComponent(actual.id)}`, { method: "DELETE" }); } catch (error) { avisar(error.message, "error"); }
+    pintarVia(detalle, null);
+  };
+}
+
 function progreso(detalle) {
   const paradas = detalle.recorrido || [];
   if (paradas.length < 2) return "";
@@ -65,6 +160,8 @@ function paradas(detalle) {
 }
 
 function pintar(detalle) {
+  const viaPrevia = $("det-via");
+  const conservarVia = viaPrevia && viaPrevia.dataset.tren === detalle.id && viaPrevia.dataset.estacion === (detalle.codigo_siguiente || "") ? viaPrevia : null;
   $("detalle-titulo").innerHTML = `${chipLinea(detalle)}<span>${esc(detalle.titulo)}</span>`;
   const recorrido = detalle.origen && detalle.destino ? `${esc(detalle.origen)} <span class="flecha">→</span> ${esc(detalle.destino)}` : esc(detalle.destino || "Recorrido sin publicar");
   $("detalle-cuerpo").innerHTML = `
@@ -77,7 +174,7 @@ function pintar(detalle) {
         <button class="boton" id="det-centrar">${icono("pin")}Centrar</button>
       </div>
       <div class="datos">
-        ${dato("Retraso", textoRetraso(detalle.retraso_min))}
+        ${dato("Retraso", textoRetraso(detalle.retraso_min), detalle.incidencias?.length ? `previsto +${detalle.retraso_previsto} min` : "")}
         ${dato("Velocidad", velocidadTexto(detalle), "estimada por GPS")}
         ${dato("Parado", detalle.estado === "en_marcha" ? "-" : `${Math.round(detalle.segundos_parado / 60)} min`)}
         ${dato("Anterior", esc(detalle.estacion_anterior || "-"))}
@@ -86,9 +183,13 @@ function pintar(detalle) {
       </div>
       <p class="tenue pie-detalle">${icono("reloj")}Posición GPS ${hace(detalle.actualizado)} · ${detalle.lat?.toFixed(4)}, ${detalle.lon?.toFixed(4)} · rumbo ${cardinal(detalle.rumbo)}${detalle.via ? ` · vía ${esc(detalle.via)}` : ""}</p>
     </div>
+    ${seccionIncidencias(detalle)}
+    <div class="seccion" id="det-via" data-tren="${esc(detalle.id)}" data-estacion="${esc(detalle.codigo_siguiente || "")}"><h4>Vía de llegada</h4></div>
     <div class="seccion"><h4>Evolución del retraso</h4>${graficaSerie(detalle.serie_retraso, "min")}</div>
     <div class="seccion"><h4>Velocidad medida por GPS</h4>${graficaSerie(detalle.serie_velocidad, "km/h")}</div>
     <div class="seccion"><h4>Recorrido</h4>${paradas(detalle)}</div>`;
+  if (conservarVia) $("det-via").replaceWith(conservarVia);
+  else cargarVia(detalle);
   $("det-centrar").onclick = () => irAlMapa(() => mapa.centrarEn(detalle.lat, detalle.lon, 12));
   $("det-seguir").onclick = () => irAlMapa(() => mapa.seguir(!estado.seguir));
 }

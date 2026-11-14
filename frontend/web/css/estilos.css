@@ -582,3 +582,57 @@ input::placeholder { color: var(--tenue); }
 .tabla-trenes td:nth-child(4) { max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tabla-trenes td:nth-child(8) { max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
 .tabla-trenes td:nth-child(9) { white-space: nowrap; }
+
+.boton.peligro:hover { color: var(--rojo); border-color: rgba(255, 90, 79, .5); }
+.fila-trabajo.incidencia .nivel-marca { background: #70757c; }
+.fila-trabajo.incidencia.g-moderada .nivel-marca { background: #d3d9e0; }
+.fila-trabajo.incidencia.g-grave .nivel-marca { background: var(--rojo); }
+.aviso-viajeros { display: flex; align-items: center; gap: 6px; color: var(--texto) !important; font-size: 12.5px; }
+.aviso-viajeros .icono { width: 14px; height: 14px; color: var(--suave); }
+.enlace-afectados { margin-top: 6px; background: transparent; border: 0; padding: 0; color: var(--texto); font-weight: 600; font-size: 12px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.afectados { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip-tren { display: grid; text-align: left; background: var(--superficie-2); border: 1px solid var(--borde); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+.chip-tren:hover { border-color: var(--borde-fuerte); }
+.chip-tren b { font-size: 12px; }
+.chip-tren span { font-size: 11px; color: var(--tenue); }
+.formulario { display: grid; gap: 4px; padding: 16px; }
+.formulario label { margin-top: 10px; color: var(--suave); font-size: 12.5px; font-weight: 500; }
+.formulario input, .formulario select, .formulario textarea { width: 100%; padding: 9px 11px; }
+.formulario textarea { resize: vertical; background: var(--superficie-2); border: 1px solid var(--borde-fuerte); border-radius: var(--radio-s); font: inherit; color: inherit; }
+.formulario textarea:focus { outline: none; border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento-suave); }
+.formulario .error { min-height: 16px; margin-top: 8px; }
+.campo-estacion { position: relative; }
+.campo-estacion > .icono { position: absolute; left: 11px; top: 11px; color: var(--tenue); }
+.campo-estacion input { padding-left: 34px; }
+.solo-lectura { margin: 0; padding: 9px 11px; border-radius: var(--radio-s); background: var(--superficie-2); color: var(--suave); }
+.segmentos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border-radius: var(--radio-s); background: var(--superficie-2); border: 1px solid var(--borde); }
+.segmentos button { background: transparent; border: 0; border-radius: 5px; padding: 7px; color: var(--suave); cursor: pointer; font-weight: 500; }
+.segmentos button.activo { background: var(--superficie-3); color: var(--texto); box-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
+.acciones-formulario { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.seccion-incidencias { display: grid; gap: 8px; }
+.incidencia-tren { display: grid; gap: 2px; padding: 9px 11px; border-radius: var(--radio-s); background: var(--superficie-2); border-left: 3px solid #d3d9e0; }
+.incidencia-tren.g-grave { border-left-color: var(--rojo); }
+.incidencia-tren.g-leve { border-left-color: #70757c; }
+.incidencia-tren span { color: var(--suave); font-size: 12.5px; }
+.incidencia-tren small { color: var(--tenue); font-size: 11.5px; }
+.via-actual { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.via-numero { display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 8px; border-radius: 9px; background: var(--texto); color: var(--fondo); font-size: 18px; font-weight: 800; }
+.via-actual b { display: block; }
+.via-actual small { color: var(--tenue); font-size: 11.5px; }
+.fila-via { display: grid; grid-template-columns: 70px 100px 1fr auto auto; gap: 6px; align-items: center; }
+.fila-via input, .fila-via select { padding: 6px 8px; min-width: 0; }
+.vias-libres { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px; }
+.vias-libres small { color: var(--tenue); font-size: 11.5px; margin-right: 3px; }
+.chip-via { min-width: 28px; padding: 3px 7px; border-radius: 6px; background: var(--superficie-2); border: 1px solid var(--borde-fuerte); cursor: pointer; font-weight: 600; font-size: 12px; }
+.chip-via:hover { background: var(--superficie-3); }
+.mensaje-via { margin-top: 10px; padding: 9px 11px; border-radius: var(--radio-s); background: var(--superficie-2); font-size: 12.5px; }
+.mensaje-via.conflicto { border-left: 3px solid var(--rojo); }
+.mensaje-via ul { margin: 6px 0 8px; padding-left: 18px; color: var(--suave); }
+.fila-trabajo.incidencia { grid-template-columns: 4px 96px 1fr; align-items: start; row-gap: 10px; padding-top: 13px; padding-bottom: 13px; }
+.fila-trabajo.incidencia .nivel-marca { grid-row: 1 / span 2; margin: -13px 0; }
+.fila-trabajo.incidencia .fila-acciones { grid-column: 3; flex-wrap: wrap; }
+body:has(.panel-lateral:not([hidden])) .avisos { right: 398px; }
+body:has(.panel-lateral.ancho:not([hidden])) .avisos { right: 458px; }
+@media (max-width: 1000px) {
+  body:has(.panel-lateral:not([hidden])) .avisos { right: 18px; bottom: auto; top: calc(var(--cabecera) + 12px); }
+}

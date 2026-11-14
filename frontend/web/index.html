@@ -76,7 +76,7 @@
   <nav class="navegacion" id="navegacion">
     <a href="#mapa" data-vista="mapa"><span data-icono="mapa"></span><span>Mapa</span></a>
     <a href="#trenes" data-vista="trenes"><span data-icono="lista"></span><span>Trenes</span><b class="insignia" id="insignia-trenes"></b></a>
-    <a href="#alertas" data-vista="alertas"><span data-icono="aviso"></span><span>Alertas</span><b class="insignia alerta-insignia" id="insignia-alertas" hidden></b></a>
+    <a href="#incidencias" data-vista="incidencias"><span data-icono="aviso"></span><span>Incidencias</span><b class="insignia alerta-insignia" id="insignia-incidencias" hidden></b></a>
     <div class="nav-pie"><span id="nav-modo" class="modo">directo</span></div>
   </nav>
   <main id="vista" class="vista"></main>
@@ -87,6 +87,10 @@
   <aside id="panel-detalle" class="panel-lateral ancho" hidden>
     <div class="panel-cabecera"><h3 id="detalle-titulo">Tren</h3><button class="boton-icono" data-cerrar="panel-detalle" aria-label="Cerrar"><span data-icono="cerrar"></span></button></div>
     <div id="detalle-cuerpo"></div>
+  </aside>
+  <aside id="panel-incidencia" class="panel-lateral" hidden>
+    <div class="panel-cabecera"><h3 id="incidencia-titulo">Nueva incidencia</h3><button class="boton-icono" data-cerrar="panel-incidencia" aria-label="Cerrar"><span data-icono="cerrar"></span></button></div>
+    <div id="incidencia-cuerpo"></div>
   </aside>
   <div id="avisos" class="avisos"></div>
 </div>

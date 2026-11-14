@@ -23,6 +23,8 @@ let estaciones = null;
 let ultimasEstaciones = [];
 let capaTrenes = null;
 let capaRecorrido = null;
+let capaIncidencias = null;
+let firmaIncidencias = "";
 let vistaGuardada = null;
 let volando = false;
 let reloj = null;
@@ -110,6 +112,8 @@ export function montar(destino) {
   vias = new CapaVias(mapa);
   estaciones = new CapaEstaciones(mapa, (e) => fichaEstacion(e));
   capaRecorrido = L.layerGroup().addTo(mapa);
+  capaIncidencias = L.layerGroup().addTo(mapa);
+  firmaIncidencias = "";
   capaTrenes = new CapaTrenes(mapa, $("mapa-contenedor"), {
     alPulsar: (id) => acciones.abrirDetalle(id),
     alPasar: mostrarTarjeta,
@@ -377,6 +381,40 @@ export function actualizar() {
   if (recuento) recuento.textContent = `${capaTrenes.visibles.size} de ${estado.trenes.length} visibles`;
   pintarPie();
   pintarBarraSeguir();
+  pintarIncidencias();
+  if (estado.incidenciaFoco) enfocarIncidencia(estado.incidenciaFoco);
+}
+
+function pintarIncidencias() {
+  if (!capaIncidencias) return;
+  const lista = estado.incidencias || [];
+  const firma = lista.map((i) => `${i.id}:${i.gravedad}:${i.estado}:${i.titulo}`).join("|");
+  if (firma === firmaIncidencias) return;
+  firmaIncidencias = firma;
+  capaIncidencias.clearLayers();
+  for (const i of lista) {
+    const desde = [i.desde.lat, i.desde.lon];
+    const etiqueta = `<b>${esc(i.titulo)}</b><br>${esc(i.tipo_texto)} · ${esc(i.tramo)}<br>Retraso estimado +${i.retraso_estimado} min`;
+    const grosor = i.gravedad === "grave" ? 6 : i.gravedad === "moderada" ? 5 : 4;
+    const forma = i.hasta
+      ? L.polyline([desde, [i.hasta.lat, i.hasta.lon]], { color: "#ff5a4f", weight: grosor, opacity: 0.95, dashArray: "10 7", lineCap: "round" })
+      : L.circle(desde, { radius: i.radio_m, color: "#ff5a4f", weight: 2, dashArray: "6 5", fillColor: "#ff5a4f", fillOpacity: 0.1 });
+    forma.bindTooltip(etiqueta, { sticky: true, className: "tooltip-linea" }).on("click", () => { location.hash = "#incidencias"; });
+    capaIncidencias.addLayer(forma);
+    [desde, i.hasta ? [i.hasta.lat, i.hasta.lon] : null].filter(Boolean).forEach((punto) => {
+      capaIncidencias.addLayer(L.circleMarker(punto, { radius: 5, weight: 2, color: "#ff5a4f", fillColor: "#0a0d12", fillOpacity: 1 }).bindTooltip(etiqueta, { className: "tooltip-linea" }));
+    });
+  }
+}
+
+export function enfocarIncidencia(id) {
+  const incidencia = (estado.incidencias || []).find((i) => i.id === id);
+  estado.incidenciaFoco = null;
+  if (!mapa || !incidencia) return;
+  const puntos = [[incidencia.desde.lat, incidencia.desde.lon]].concat(incidencia.hasta ? [[incidencia.hasta.lat, incidencia.hasta.lon]] : []);
+  const limites = L.latLngBounds(puntos).pad(0.6);
+  if (puntos.length === 1) mapa.flyTo(puntos[0], 12, { duration: 1 });
+  else mapa.flyToBounds(limites, { ...MARGEN_ESPANA, maxZoom: 12, duration: 1 });
 }
 
 export function mostrarRecorrido(detalle) {
@@ -426,5 +464,6 @@ export function desmontar() {
   mapa = null;
   capaTrenes = null;
   capaRecorrido = null;
+  capaIncidencias = null;
   estado.seguir = false;
 }

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
 from comun.clientes import ServicioNoDisponible
-from comun.geo import distancia_m, rumbo
+from comun.geo import distancia_a_tramo_m, distancia_m, rumbo
 from trenes.models.producto import Categoria
 from trenes.models.tren import METROS_CERCA_ESTACION, EstadoTren, Tren, TrenCercanias, TrenVisor
 from trenes.services.fuentes import LectorFuentes
@@ -50,6 +50,8 @@ class TrenesService:
         self._parado_avisado: set = set()
         self._fuentes_caidas: set = set()
         self.serie: deque = deque(maxlen=PUNTOS_SERIE_RED)
+        self.incidencias: List[dict] = []
+        self.afectacion: Dict[str, List[dict]] = {}
 
     def actualizar(self, ahora: Optional[datetime] = None) -> List[dict]:
         ahora = ahora or datetime.now()
@@ -59,6 +61,7 @@ class TrenesService:
         self._leer_avisos()
         self._olvidar(ahora, vistos_ld, vistos_cer)
         self._resolver_nombres()
+        self._leer_incidencias()
         eventos += self._eventos_fuentes()
         eventos += self._eventos_trenes(ahora, silencioso=self.ciclos == 0)
         if self.ciclos == 0 and self.trenes:
@@ -205,6 +208,45 @@ class TrenesService:
                 del self.trenes[id_tren]
                 self._retraso_avisado.pop(id_tren, None)
                 self._parado_avisado.discard(id_tren)
+
+    def _leer_incidencias(self) -> None:
+        leer = getattr(self.clientes, "incidencias_activas", None)
+        if leer is None:
+            return
+        try:
+            self.incidencias = leer()
+        except Exception as error:
+            log.warning("No se pudieron leer las incidencias: %s", error)
+            return
+        afectacion: Dict[str, List[dict]] = {}
+        for incidencia in self.incidencias:
+            resumen = {"id": incidencia["id"], "titulo": incidencia["titulo"], "tipo_texto": incidencia.get("tipo_texto"),
+                       "gravedad": incidencia["gravedad"], "tramo": incidencia.get("tramo"), "retraso_estimado": incidencia.get("retraso_estimado", 0)}
+            geometria = {"estaciones": [incidencia["desde"]["codigo"]] + ([incidencia["hasta"]["codigo"]] if incidencia.get("hasta") else []),
+                         "tramo": [[incidencia["desde"]["lat"], incidencia["desde"]["lon"]]] + ([[incidencia["hasta"]["lat"], incidencia["hasta"]["lon"]]] if incidencia.get("hasta") else []),
+                         "radio_m": incidencia.get("radio_m", 1500)}
+            for afectado in self.afectados(**geometria):
+                afectacion.setdefault(afectado["id"], []).append({**resumen, "motivo": afectado["motivo"]})
+        self.afectacion = afectacion
+
+    def afectados(self, estaciones: List[str], tramo: List[List[float]], radio_m: int = 1500) -> List[dict]:
+        codigos = {c.lstrip("0") for c in estaciones if c}
+        resultado = []
+        for tren in list(self.trenes.values()):
+            motivo = None
+            posicion = tren.posicion
+            if posicion is not None and distancia_a_tramo_m(posicion.lat, posicion.lon, tramo) <= radio_m:
+                motivo = "Está ahora en la zona de la incidencia"
+            elif (tren.estacion_siguiente or "").lstrip("0") in codigos:
+                motivo = f"Su próxima parada es {self.nombre_estacion(tren.estacion_siguiente)}"
+            elif isinstance(tren, TrenVisor):
+                pendientes = {(p["codigo"] or "").lstrip("0") for p in self.recorrido(tren)[0] if not p["pasada"]}
+                if codigos and (codigos <= pendientes if len(codigos) > 1 else codigos & pendientes):
+                    motivo = "Su recorrido pasa por el tramo"
+            if motivo:
+                resultado.append({"id": tren.id, "titulo": self.titulo(tren), "categoria": tren.categoria.value,
+                                  "estado": self.estado_de(tren).value, "retraso_min": tren.retraso_min, "motivo": motivo})
+        return resultado
 
     def _resolver_nombres(self) -> None:
         if self.clientes is None:
@@ -363,6 +405,10 @@ class TrenesService:
             "hora_llegada_siguiente": tren.hora_llegada_siguiente.isoformat() if tren.hora_llegada_siguiente else None,
             "material": tren.material, "accesible": tren.accesible,
             "actualizado": posicion.momento.isoformat(timespec="seconds") if posicion else None,
+            "codigo_siguiente": tren.estacion_siguiente,
+            "incidencias": self.afectacion.get(tren.id, []),
+            "retraso_previsto": (tren.retraso_min or 0) + max((i["retraso_estimado"] for i in self.afectacion.get(tren.id, [])), default=0)
+            if self.afectacion.get(tren.id) else tren.retraso_min,
         }
         if isinstance(tren, TrenVisor):
             datos.update({"origen": self.nombre_estacion(tren.origen), "destino": self.nombre_estacion(tren.destino),

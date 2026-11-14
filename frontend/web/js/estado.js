@@ -11,6 +11,8 @@ export const estado = {
   detalle: null,
   seguir: false,
   ultimaLectura: 0,
+  incidencias: [],
+  incidenciaFoco: null,
   filtros: { categorias: new Set(["av", "ld", "md", "cercanias"]), estados: new Set(["en_marcha", "parado_estacion", "parado_via", "sin_senal"]), texto: "", soloRetraso: false },
   capas: preferencia("capas", { base: "oscuro", red: true, vias: false, estaciones: false, nombres: true, atenuar: true }),
 };

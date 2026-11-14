@@ -2,12 +2,13 @@ import { api, cerrarSesion, entrar, onCaducada, sesion } from "./api.js";
 import { acciones, estado } from "./estado.js";
 import { desmontarPortada, montarPortada } from "./portada.js";
 import { animarNumero, avisar, esc, hace, miniGrafica, pintarIconos } from "./util.js";
-import * as alertas from "./vistas/alertas.js";
+import * as incidencias from "./vistas/incidencias.js";
 import * as detalle from "./vistas/detalle.js";
 import * as mapa from "./vistas/mapa.js";
 import * as trenes from "./vistas/trenes.js";
 
-const VISTAS = { mapa, trenes, alertas };
+const VISTAS = { mapa, trenes, incidencias };
+const ALIAS = { alertas: "incidencias" };
 const RAPIDOS = ["Adrián", "Carlos", "Jorge", "David", "Eduardo"].map((nombre) => [`${nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()}@ccfe.es`, "ccfe123", nombre]);
 const INTERVALO_MS = 5000;
 const TIPOS_ALERTA = { retraso: "Retraso", parado_via: "Parado en vía", fuente: "Fuente de datos", sistema: "Sistema" };
@@ -98,8 +99,9 @@ async function refrescar() {
     const [lista, estadisticas, resumen, recientes] = await Promise.all([
       api("/trenes/trenes"), api("/trenes/estadisticas"), api("/alertas/alertas/resumen"), api("/alertas/alertas?limite=60"),
     ]);
+    const activas = await api("/incidencias/incidencias?activas=true").catch(() => estado.incidencias || []);
     avisarNuevas(recientes);
-    Object.assign(estado, { trenes: lista, estadisticas, resumenAlertas: resumen, alertas: recientes, ultimaLectura: Date.now() });
+    Object.assign(estado, { trenes: lista, estadisticas, resumenAlertas: resumen, alertas: recientes, incidencias: activas, ultimaLectura: Date.now() });
     pintar();
   } catch (error) {
     if (estado.usuario) avisar(error.message, "error");
@@ -169,8 +171,10 @@ function pintarCabecera() {
 function pintarNavegacion() {
   $("insignia-trenes").textContent = estado.trenes.length || "";
   const sinLeer = estado.resumenAlertas?.sin_leer || 0;
-  $("insignia-alertas").hidden = sinLeer === 0;
-  $("insignia-alertas").textContent = sinLeer > 99 ? "99+" : sinLeer;
+  const activas = (estado.incidencias || []).length;
+  $("insignia-incidencias").hidden = activas === 0;
+  $("insignia-incidencias").textContent = activas;
+  $("insignia-incidencias").title = `${activas} incidencias activas · ${sinLeer} alertas sin leer`;
   $("nav-modo").textContent = estado.estadisticas?.modo === "grabado" ? "modo grabado" : "en directo";
   $("nav-modo").className = `modo ${estado.estadisticas?.modo === "grabado" ? "grabado" : ""}`;
 }
@@ -184,7 +188,8 @@ function pintarAlertas() {
 function cambiarVista() {
   if (!estado.usuario) return;
   const nombre = (location.hash || "#mapa").slice(1);
-  const nueva = VISTAS[nombre] ? nombre : "mapa";
+  const pedida = ALIAS[nombre] || nombre;
+  const nueva = VISTAS[pedida] ? pedida : "mapa";
   if (estado.vista === "mapa" && nueva !== "mapa") mapa.desmontar();
   estado.vista = nueva;
   document.querySelectorAll("#navegacion a").forEach((a) => a.classList.toggle("activa", a.dataset.vista === estado.vista));
@@ -219,6 +224,7 @@ function cerrarDetalle() {
 
 acciones.refrescar = refrescar;
 acciones.abrirDetalle = abrirDetalle;
+acciones.enfocarIncidencia = (id) => mapa.enfocarIncidencia(id);
 
 pintarIconos();
 window.addEventListener("hashchange", cambiarVista);
@@ -246,6 +252,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("acceso").hidden) cerrarAcceso();
   if (e.key === "Escape") {
     $("panel-alertas").hidden = true;
+    incidencias.cerrarFormulario();
     if (!$("panel-detalle").hidden) cerrarDetalle();
   }
   if (e.key === "/" && estado.vista === "mapa" && document.activeElement?.tagName !== "INPUT") {

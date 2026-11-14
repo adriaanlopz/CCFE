@@ -10,6 +10,23 @@ def distancia_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * RADIO_TIERRA_M * math.asin(math.sqrt(a))
 
 
+def distancia_a_tramo_m(lat: float, lon: float, tramo: list) -> float:
+    if not tramo:
+        return math.inf
+    if len(tramo) == 1:
+        return distancia_m(lat, lon, tramo[0][0], tramo[0][1])
+    escala = 111_320 * math.cos(math.radians(lat))
+    mejor = math.inf
+    for (lat_a, lon_a), (lat_b, lon_b) in zip(tramo, tramo[1:]):
+        ax, ay = (lon_a - lon) * escala, (lat_a - lat) * 111_320
+        bx, by = (lon_b - lon) * escala, (lat_b - lat) * 111_320
+        dx, dy = bx - ax, by - ay
+        largo2 = dx * dx + dy * dy
+        t = max(0.0, min(1.0, -(ax * dx + ay * dy) / largo2)) if largo2 else 0.0
+        mejor = min(mejor, math.hypot(ax + dx * t, ay + dy * t))
+    return mejor
+
+
 def rumbo(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     p1, p2 = math.radians(lat1), math.radians(lat2)
     dl = math.radians(lon2 - lon1)

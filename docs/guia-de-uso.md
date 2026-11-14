@@ -6,7 +6,7 @@ Pasos para arrancar CCFE en tu ordenador, qué mirar en cada pantalla y qué cos
 
 | Programa | Para qué |
 |---|---|
-| Docker Desktop (abierto y con la ballena en verde) | Levanta los cinco contenedores |
+| Docker Desktop (abierto y con la ballena en verde) | Levanta los siete contenedores |
 | Git | Descargar el repositorio |
 | Python 3.12 (opcional) | Solo para pasar las pruebas fuera de Docker |
 
@@ -18,7 +18,7 @@ Abre una terminal en la carpeta `2. Desarrollo\CCFE` y ejecuta:
 docker compose up -d --build
 ```
 
-Cuando termine, comprueba que los cinco contenedores están `healthy`:
+Cuando termine, comprueba que los siete contenedores están `healthy` (panel, usuarios, red, trenes, alertas, incidencias y asignaciones):
 
 ```bash
 docker compose ps
@@ -31,6 +31,8 @@ docker compose ps
 | http://localhost:8090/api/red/docs | API de red |
 | http://localhost:8090/api/alertas/docs | API de alertas |
 | http://localhost:8090/api/usuarios/docs | API de usuarios |
+| http://localhost:8090/api/incidencias/docs | API de incidencias |
+| http://localhost:8090/api/asignaciones/docs | API de vías de llegada |
 
 La primera vez, el servicio de red descarga los horarios de Renfe (unos 16 MB). Mientras tanto los trenes aparecen sin nombres de estación; en medio minuto se completan solos.
 
@@ -45,10 +47,11 @@ En la portada pulsa **Entrar** o **Entrar al centro de control** y elige tu nomb
 | Portada | El mapa de España con los trenes moviéndose y las cifras del momento. Pulsa **Entrar al centro de control**. |
 | Mapa | Las vías son de colores y los trenes blancos (negros en el mapa claro), con una franja del color de su tipo o línea. Cada tren apunta hacia donde va, va pegado a su línea y crece o mengua al hacer zoom. Si está en marcha deja una estela por la que corren destellos; si está parado, no. Un aro rojo que late es un tren parado en vía y un punto naranja, retraso de 15 min o más. Acércate a una ciudad para ver los trenes a escala, con sus coches. Pulsa el botón de **capas** (arriba a la derecha) para cambiar entre mapa oscuro, claro, mapa del IGN y satélite, y para activar las vías reales o las estaciones. Escribe en el buscador (o pulsa `/`) un número de tren, una línea (C4) o una estación. Haz doble clic en un tipo de tren o estado para dejar solo ese. |
 | Seguir un tren | Pulsa un tren y luego **Seguir en el mapa**: la cámara lo acompaña y el resto se atenúa. Entre lecturas de Renfe el tren sigue avanzando con su velocidad, así que se mueve de forma continua. Si arrastras el mapa, deja de seguirlo; la barra de abajo permite volver a seguirlo. |
-| Ficha del tren | Mira la barra de progreso del viaje, las gráficas de la evolución del retraso y de la velocidad, y la línea de tiempo: paradas pasadas en gris, la siguiente con un pulso, la cuenta atrás de las tres próximas y la hora estimada (con la programada tachada) si va con retraso. |
+| Ficha del tren | Mira la barra de progreso del viaje, las gráficas de la evolución del retraso y de la velocidad, y la línea de tiempo: paradas pasadas en gris, la siguiente con un pulso, la cuenta atrás de las tres próximas y la hora estimada (con la programada tachada) si va con retraso. Si le afecta una incidencia, aparece arriba con su retraso previsto. |
 | Trenes | Pulsa una cabecera para ordenar, muévete con ↑ ↓ y abre la ficha con Intro. Arriba tienes el resumen por estado y **Exportar** descarga la lista filtrada en CSV. Las filas parpadean cuando cambia el estado o el retraso de un tren. |
 | Estaciones | Busca una estación en el buscador del mapa (por ejemplo "Irun") o activa la capa **Estaciones** y pulsa una: se abre su ficha con los próximos trenes y su retraso. |
-| Alertas | Filtra por gravedad (críticas, avisos, información), usa **Ver en el mapa** para ir al tren y **Marcar leída** para dar una alerta por revisada. La pestaña **Avisos oficiales de Renfe** recoge las incidencias de Cercanías. |
+| Incidencias | Pulsa **Nueva incidencia**, elige tipo y gravedad, busca la estación de inicio y, si quieres, la de fin. Al registrarla sale un aviso, el tramo se pinta en rojo en el mapa y, en menos de 30 s, cada tren afectado lleva un triángulo rojo. Despliega **N trenes afectados** para verlos y pulsa uno para abrir su ficha. Prueba **Editar** (cambia la gravedad y mira cómo cambia el retraso estimado), **En curso**, **Resolver** y **Eliminar**. Las pestañas **Alertas** y **Avisos de Renfe** recogen las alertas automáticas y las incidencias oficiales de Cercanías. |
+| Vía de llegada | En la ficha de un tren, en **Vía de llegada**, pulsa una vía libre y **Asignar**. Abre otro tren que vaya a la misma estación y pide la misma vía a la misma hora: sale **La vía está ocupada** con el tren que la ocupa y el botón **Asignar igualmente**. **Cambiar** y **Quitar** modifican o borran la asignación. |
 
 ## 5. Qué esperar según la hora
 
@@ -85,7 +88,7 @@ python -m venv .venv
 .venv/Scripts/python -m pytest
 ```
 
-Deben salir 26 pruebas en verde. No necesitan internet ni Docker.
+Deben salir 56 pruebas en verde. No necesitan internet ni Docker.
 
 ## 8. Parar
 

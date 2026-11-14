@@ -8,6 +8,8 @@ x-servicio: &servicio
     RED_URL: "http://red:8000"
     TRENES_URL: "http://trenes:8000"
     ALERTAS_URL: "http://alertas:8000"
+    INCIDENCIAS_URL: "http://incidencias:8000"
+    ASIGNACIONES_URL: "http://asignaciones:8000"
 
 services:
   usuarios:
@@ -44,6 +46,20 @@ services:
     environment: { <<: *entorno, ROOT_PATH: /api/alertas }
     ports: ["8094:8000"]
 
+  incidencias:
+    <<: *servicio
+    build: { context: ., args: { SERVICIO: incidencias } }
+    image: ccfe-incidencias:0.1.0
+    environment: { <<: *entorno, ROOT_PATH: /api/incidencias }
+    ports: ["8095:8000"]
+
+  asignaciones:
+    <<: *servicio
+    build: { context: ., args: { SERVICIO: asignaciones } }
+    image: ccfe-asignaciones:0.1.0
+    environment: { <<: *entorno, ROOT_PATH: /api/asignaciones }
+    ports: ["8096:8000"]
+
   panel:
     build: { context: ., dockerfile: frontend/Dockerfile }
     image: ccfe-panel:0.1.0
@@ -56,6 +72,8 @@ services:
       red: { condition: service_healthy }
       trenes: { condition: service_healthy }
       alertas: { condition: service_healthy }
+      incidencias: { condition: service_healthy }
+      asignaciones: { condition: service_healthy }
 
 volumes:
   datos_red:

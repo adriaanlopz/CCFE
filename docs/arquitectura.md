@@ -1,4 +1,6 @@
-# Arquitectura de TrenOps
+# Arquitectura de CCFE
+
+Los diagramas de casos de uso, clases y secuencia de la Entrega 1 están en [modelado.md](modelado.md).
 
 ## Componentes
 
@@ -13,6 +15,8 @@ flowchart TB
         RED[red<br>horarios GTFS]
         TR[trenes<br>tiempo real]
         AL[alertas<br>alertas y avisos]
+        INC[incidencias<br>averías, obras, vía única]
+        ASG[asignaciones<br>vías de llegada]
         VOL[(volumen datos_red<br>caché de los GTFS)]
     end
     subgraph Renfe
@@ -21,12 +25,15 @@ flowchart TB
         ZIP[GTFS estáticos<br>AV/LD/MD y Cercanías]
     end
     WEB --> NGINX
-    NGINX --> US & RED & TR & AL
+    NGINX --> US & RED & TR & AL & INC & ASG
     TR -->|cada 15 s| VISOR & RT
     RED -->|al arrancar, con caché de 24 h| ZIP
     RED --- VOL
     TR -->|POST /resolver| RED
     TR -->|POST /alertas, PUT /avisos-renfe| AL
+    TR -->|GET /incidencias activas| INC
+    INC -->|POST /resolver| RED
+    INC -->|POST /alertas| AL
     WEB -.->|teselas| OSM[Esri, IGN<br>OpenStreetMap, OpenRailwayMap]
 ```
 
@@ -36,7 +43,8 @@ flowchart TB
 | Un servicio de red separado | Los horarios pesan 16 MB y cambian una vez al día; trenes solo pregunta los nombres que necesita |
 | Llamadas internas con un token de rol `servicio` | trenes puede crear alertas sin ser supervisor, y nadie de fuera puede hacerlo sin token |
 | Todo en memoria | Es la primera versión; el siguiente paso natural es una base de datos con el histórico |
-| Un único Dockerfile con `ARG SERVICIO` | Las cuatro APIs comparten imagen base, dependencias y código común |
+| Incidencias y vías en servicios propios | Son los recursos que gestiona el centro de control (alta, consulta, cambio y baja); trenes solo los lee para marcar los trenes afectados |
+| Un único Dockerfile con `ARG SERVICIO` | Las seis APIs comparten imagen base, dependencias y código común |
 | nginx con `resolver` de Docker | Si un contenedor se reinicia y cambia de IP, la pasarela lo sigue encontrando |
 
 ## Ciclo de actualización
@@ -48,6 +56,7 @@ sequenceDiagram
     participant F as LectorFuentes
     participant R as red
     participant A as alertas
+    participant I as incidencias
     B->>T: actualizar()
     T->>F: leer flota, recorridos, posiciones, retrasos, avisos
     F-->>T: JSON de Renfe (o error)
@@ -55,6 +64,9 @@ sequenceDiagram
     T->>T: olvidar trenes que no aparecen desde hace 15 min
     T->>R: resolver códigos de estación y viajes nuevos
     R-->>T: nombres, coordenadas, línea y color
+    T->>I: GET /incidencias?activas=true
+    I-->>T: tramos y radios de las incidencias abiertas
+    T->>T: marcar los trenes afectados y su retraso previsto
     T->>T: comparar umbrales (retraso, parado en vía, fuentes)
     T->>A: POST /alertas (una por tren y umbral)
     T->>A: PUT /avisos-renfe (solo si han cambiado)
@@ -106,6 +118,8 @@ stateDiagram-v2
 En Cercanías, si Renfe marca el tren como `STOPPED_AT`, cuenta directamente como parado en estación.
 
 ## Modelo de clases del servicio de trenes
+
+El modelo completo, con incidencias, vías, alertas y usuarios, está en [modelado.md](modelado.md).
 
 ```mermaid
 classDiagram
@@ -170,7 +184,18 @@ Todas las rutas necesitan `Authorization: Bearer <token>` salvo el login, `/heal
 | trenes | `GET /estaciones/{codigo}/paso` | cualquiera | Próximos trenes por una estación (la ficha que se abre al pulsarla en el mapa) |
 | trenes | `GET /publico` | público | Cifras y posiciones de los trenes para la portada, sin nombres ni recorridos |
 | trenes | `POST /actualizar` | supervisor | Fuerza una lectura |
+| trenes | `POST /afectados` | cualquiera | Trenes dentro de un tramo o radio, o con parada en él |
 | alertas | `GET /alertas`, `GET /alertas/resumen` | cualquiera | Alertas y contador de no leídas |
 | alertas | `PATCH /alertas/{id}/leida`, `PATCH /alertas/leidas` | cualquiera | Marcar como leídas |
 | alertas | `POST /alertas`, `PUT /avisos-renfe` | supervisor o servicio | Crear alertas y sincronizar avisos |
 | alertas | `GET /avisos-renfe?linea=` | cualquiera | Avisos oficiales de Renfe |
+| incidencias | `GET /tipos` | cualquiera | Tipos de incidencia y gravedades |
+| incidencias | `POST /incidencias` | cualquiera | Registrar una incidencia (avisa a alertas) |
+| incidencias | `GET /incidencias?estado=&activas=`, `GET /incidencias/{id}` | cualquiera | Consultar |
+| incidencias | `PATCH /incidencias/{id}`, `PATCH /incidencias/{id}/estado` | cualquiera | Modificar o cambiar a en curso o resuelta (409 si ya está resuelta) |
+| incidencias | `DELETE /incidencias/{id}` | supervisor | Eliminar |
+| incidencias | `GET /incidencias/{id}/afectados`, `GET /incidencias/resumen` | cualquiera | Trenes afectados y recuento por estado |
+| asignaciones | `POST /asignaciones` | cualquiera | Asignar vía de llegada (409 con los conflictos si está ocupada, salvo `forzar`) |
+| asignaciones | `GET /asignaciones?estacion=&tren_id=`, `GET /asignaciones/{id}` | cualquiera | Consultar |
+| asignaciones | `PATCH /asignaciones/{id}`, `DELETE /asignaciones/{id}` | cualquiera | Cambiar de vía o duración, o quitarla |
+| asignaciones | `GET /estaciones/{codigo}/vias-libres?llegada=&minutos=` | cualquiera | Vías libres en ese horario |

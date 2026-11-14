@@ -35,7 +35,10 @@ export async function api(ruta, opciones = {}) {
   const datos = respuesta.status === 204 ? null : await respuesta.json().catch(() => null);
   if (!respuesta.ok) {
     const detalle = datos?.detail;
-    throw new Error(typeof detalle === "string" ? detalle : Array.isArray(detalle) ? detalle.map((d) => d.msg).join(", ") : `Error ${respuesta.status}`);
+    const error = new Error(typeof detalle === "string" ? detalle : Array.isArray(detalle) ? detalle.map((d) => d.msg).join(", ") : detalle?.mensaje || `Error ${respuesta.status}`);
+    error.estado = respuesta.status;
+    error.datos = detalle;
+    throw error;
   }
   return datos;
 }

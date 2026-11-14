@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Literal, Optional
 
 from fastapi import Depends, HTTPException
+from pydantic import BaseModel, Field
 
 from comun.aplicacion import crear_aplicacion
 from comun.seguridad import UsuarioToken, solo_supervisor, usuario_actual
@@ -73,6 +74,17 @@ def ficha(id_tren: str, _: UsuarioToken = Depends(usuario_actual), trenes: Trene
 @app.get("/estadisticas", tags=["operación"])
 def estadisticas(_: UsuarioToken = Depends(usuario_actual), trenes: TrenesService = Depends(get_servicio)):
     return trenes.estadisticas()
+
+
+class Geometria(BaseModel):
+    estaciones: list[str] = []
+    tramo: list[list[float]] = []
+    radio_m: int = Field(default=1500, ge=100, le=50000)
+
+
+@app.post("/afectados", tags=["trenes"])
+def afectados(geometria: Geometria, _: UsuarioToken = Depends(usuario_actual), trenes: TrenesService = Depends(get_servicio)):
+    return trenes.afectados(geometria.estaciones, geometria.tramo, geometria.radio_m)
 
 
 @app.get("/publico", tags=["público"])

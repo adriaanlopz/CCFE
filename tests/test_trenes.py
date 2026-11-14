@@ -22,6 +22,10 @@ class ClientesFalsos:
         self.red.cargar(FIXTURES / "gtfs_ld_muestra.zip", FIXTURES / "gtfs_cercanias_muestra.zip")
         self.alertas = []
         self.avisos = []
+        self.incidencias = []
+
+    def incidencias_activas(self):
+        return self.incidencias
 
     def resolver(self, estaciones, viajes):
         return self.red.resolver(estaciones, viajes)
@@ -249,3 +253,24 @@ def test_un_salto_de_retraso_sin_confirmar_no_se_acepta():
     assert tren.retraso_min == 47
     tren.actualizar_retraso(52)
     assert tren.retraso_min == 52
+
+
+def test_afectados_por_zona_y_por_recorrido(entorno):
+    servicio, _ = entorno
+    alvia = servicio.trenes["ld-04167"]
+    zona = servicio.afectados([], [[alvia.posicion.lat, alvia.posicion.lon]], 500)
+    assert "ld-04167" in {a["id"] for a in zona}
+    por_recorrido = servicio.afectados(["11600"], [[0.0, 0.0]], 100)
+    assert "ld-04167" in {a["id"] for a in por_recorrido}
+    assert servicio.afectados(["99999"], [[0.0, 0.0]], 100) == []
+
+
+def test_las_incidencias_marcan_los_trenes_y_su_retraso_previsto(entorno):
+    servicio, clientes = entorno
+    clientes.incidencias = [{"id": "i1", "titulo": "Avería", "tipo_texto": "Avería", "gravedad": "grave", "tramo": "Irun",
+                             "retraso_estimado": 40, "desde": {"codigo": "11600", "lat": 43.339, "lon": -1.79}, "hasta": None, "radio_m": 1500}]
+    servicio.actualizar(AHORA + timedelta(seconds=15))
+    datos = servicio.a_dict(servicio.trenes["ld-04167"])
+    assert datos["incidencias"][0]["id"] == "i1"
+    assert datos["retraso_previsto"] == datos["retraso_min"] + 40
+    assert servicio.a_dict(servicio.trenes["cer-22358"])["incidencias"] == []

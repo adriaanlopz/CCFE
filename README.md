@@ -12,6 +12,8 @@ Todos los trenes de Renfe sobre el mapa de España, en tiempo real.
 
 - Muestra AVE, Alvia, Media Distancia y Cercanías moviéndose sobre la red ferroviaria.
 - Permite seguir un tren y ver su recorrido, su retraso y su próxima parada.
+- Registra incidencias (averías, obras, vía única, meteorología): calcula los trenes afectados y su retraso previsto, las dibuja en el mapa y avisa.
+- Asigna la vía de llegada de cada tren en su próxima estación y detecta si choca con otro.
 - Avisa de retrasos graves, trenes parados en vía y fuentes caídas.
 - Lee los datos abiertos de Renfe cada 15 segundos.
 
@@ -36,8 +38,15 @@ flowchart LR
     P -->|/api/red| R[red]
     P -->|/api/trenes| T[trenes]
     P -->|/api/alertas| A[alertas]
+    P -->|/api/incidencias| I[incidencias]
+    P -->|/api/asignaciones| V[asignaciones]
     T -->|cada 15 s| RENFE[(Renfe<br>tiempo real)]
     R -->|al arrancar| GTFS[(Renfe<br>horarios)]
     T --> R
     T --> A
+    T --> I
+    I --> R
+    I --> A
 ```
+
+Seis APIs FastAPI con JWT, un Dockerfile común y `docker-compose.yml`. Más detalle en [arquitectura](docs/arquitectura.md), [diagramas](docs/modelado.md) y [guía de uso](docs/guia-de-uso.md).

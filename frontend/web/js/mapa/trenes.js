@@ -620,6 +620,26 @@ export class CapaTrenes {
   }
 
   insignia(ctx, tren, p, L, tono) {
+    if (tren.incidencias?.length && L >= 10) {
+      const x = p.x - 9, y = p.y - 9;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x, y - 6);
+      ctx.lineTo(x + 6, y + 5);
+      ctx.lineTo(x - 6, y + 5);
+      ctx.closePath();
+      ctx.fillStyle = "#ff5a4f";
+      ctx.strokeStyle = tono.borde;
+      ctx.lineWidth = 1.4;
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 7px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("!", x, y + 1.5);
+      ctx.restore();
+    }
     const retraso = tren.retraso_min || 0;
     if (retraso >= 15 && L >= 12) {
       const r = retraso >= 30 ? 5 : 4.2;
