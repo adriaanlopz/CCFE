@@ -15,6 +15,7 @@ def normalizar(texto: str) -> str:
 
 
 class RedService:
+    """Carga los horarios de Renfe y resuelve estaciones, líneas y viajes."""
 
     def __init__(self) -> None:
         self.estaciones: Dict[str, Estacion] = {}

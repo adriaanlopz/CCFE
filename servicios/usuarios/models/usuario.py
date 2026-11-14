@@ -5,6 +5,7 @@ from comun.seguridad import cifrar_password, comprobar_password
 
 
 class Usuario(ABC):
+    """Persona del centro de control con su perfil."""
 
     def __init__(self, nombre: str, email: str, password: str) -> None:
         self.id: str = str(uuid.uuid4())
@@ -33,6 +34,7 @@ class Usuario(ABC):
 
 
 class Operador(Usuario):
+    """Controla la circulación: registra incidencias y asigna vías."""
 
     def __init__(self, nombre: str, email: str, password: str, turno: str = "mañana") -> None:
         super().__init__(nombre, email, password)
@@ -73,6 +75,7 @@ class Consulta(Operador):
 
 
 class Supervisor(Operador):
+    """Responsable del turno, con todos los permisos."""
 
     def __init__(self, nombre: str, email: str, password: str, turno: str = "mañana", area: str = "operaciones") -> None:
         super().__init__(nombre, email, password, turno)

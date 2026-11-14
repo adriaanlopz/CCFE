@@ -7,6 +7,7 @@ VIAS_POR_DEFECTO = 10
 
 
 class AsignacionesService:
+    """Asigna vías de llegada y detecta los solapamientos entre trenes."""
 
     def __init__(self) -> None:
         self.asignaciones: Dict[str, AsignacionVia] = {}

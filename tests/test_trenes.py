@@ -8,7 +8,7 @@ from comun.clientes import ServicioNoDisponible
 from conftest import FIXTURES
 from red.services.red_service import RedService
 from trenes.main import app, get_servicio
-from trenes.models.tren import EstadoTren, TrenVisor
+from trenes.models.tren import EstadoTren, TrenCercanias, TrenVisor
 from trenes.services.fuentes import LectorFuentes, URLS
 from trenes.services.trenes_service import TrenesService, corregir_medianoche
 
@@ -185,6 +185,15 @@ def test_velocidad_descarta_saltos_imposibles():
     tren.registrar_posicion(40.0, -2.98, AHORA + timedelta(seconds=31))
     assert 95 < tren.velocidad_kmh < 110
     tren.registrar_posicion(40.0, -2.88, AHORA + timedelta(seconds=51))
+    assert tren.velocidad_kmh is None
+
+
+def test_cercanias_no_pasa_de_160_kmh():
+    tren = TrenCercanias("1", "C5-27969-PLATF.(2)", "viaje")
+    tren.registrar_posicion(40.0, -3.0, AHORA)
+    tren.registrar_posicion(40.0, -2.99, AHORA + timedelta(seconds=30))
+    assert 100 < tren.velocidad_kmh < 160
+    tren.registrar_posicion(40.0, -2.965, AHORA + timedelta(seconds=60))
     assert tren.velocidad_kmh is None
 
 

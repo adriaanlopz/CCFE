@@ -6,12 +6,14 @@ from typing import Dict, List, Optional, Type
 
 
 class Gravedad(str, Enum):
+    """Gravedad de una incidencia."""
     LEVE = "leve"
     MODERADA = "moderada"
     GRAVE = "grave"
 
 
 class EstadoIncidencia(str, Enum):
+    """Estados por los que pasa una incidencia."""
     ABIERTA = "abierta"
     EN_CURSO = "en_curso"
     RESUELTA = "resuelta"
@@ -22,6 +24,7 @@ RADIO_BASE_M = 1500
 
 
 class Punto:
+    """Estación con sus coordenadas."""
 
     def __init__(self, codigo: str, nombre: str, lat: float, lon: float) -> None:
         self.codigo: str = codigo
@@ -34,6 +37,7 @@ class Punto:
 
 
 class Cambio:
+    """Entrada del historial de una incidencia."""
 
     def __init__(self, usuario: str, accion: str) -> None:
         self.momento: datetime = datetime.now()
@@ -45,6 +49,7 @@ class Cambio:
 
 
 class Incidencia(ABC):
+    """Problema en la vía que retrasa a los trenes de un tramo."""
 
     tipo: str = ""
     nombre: str = ""
@@ -115,6 +120,7 @@ class Incidencia(ABC):
 
 
 class Averia(Incidencia):
+    """Avería en la infraestructura; si es grave, corta la vía."""
 
     tipo = "averia"
     nombre = "Avería"
@@ -127,6 +133,7 @@ class Averia(Incidencia):
 
 
 class Obras(Incidencia):
+    """Obras programadas, con un retraso menor."""
 
     tipo = "obras"
     nombre = "Obras"
@@ -136,6 +143,7 @@ class Obras(Incidencia):
 
 
 class ViaUnica(Incidencia):
+    """Circulación por una sola vía, que suma 10 minutos."""
 
     tipo = "via_unica"
     nombre = "Circulación por vía única"
@@ -145,6 +153,7 @@ class ViaUnica(Incidencia):
 
 
 class Meteorologia(Incidencia):
+    """Meteorología adversa, que afecta a una zona amplia."""
 
     tipo = "meteorologia"
     nombre = "Meteorología adversa"
@@ -157,6 +166,7 @@ class Meteorologia(Incidencia):
 
 
 class OtraIncidencia(Incidencia):
+    """Cualquier otro problema en la vía."""
 
     tipo = "otra"
     nombre = "Otra incidencia"

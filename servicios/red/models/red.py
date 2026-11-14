@@ -4,6 +4,7 @@ from comun.geo import distancia_m
 
 
 class Estacion:
+    """Estación de Renfe con sus coordenadas y servicios."""
 
     def __init__(self, codigo: str, nombre: str, lat: float, lon: float) -> None:
         self.codigo: str = codigo
@@ -27,6 +28,7 @@ class Estacion:
 
 
 class LineaCercanias:
+    """Línea de Cercanías con su color."""
 
     def __init__(self, id_ruta: str, nombre: str, descripcion: str, color: str, color_texto: str) -> None:
         self.id: str = id_ruta
@@ -44,6 +46,7 @@ class LineaCercanias:
 
 
 class Viaje:
+    """Viaje programado de Cercanías y su línea."""
 
     def __init__(self, id_viaje: str, linea: Optional[LineaCercanias]) -> None:
         self.id: str = id_viaje

@@ -15,6 +15,7 @@ DOMINIO = "ccfe.es"
 
 
 class UsuariosService:
+    """Da de alta los usuarios y comprueba sus credenciales."""
 
     def __init__(self, con_datos_demo: bool = False) -> None:
         self.usuarios: Dict[str, Usuario] = {}

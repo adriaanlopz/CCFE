@@ -2,6 +2,7 @@ from enum import Enum
 
 
 class Categoria(str, Enum):
+    """Tipo de tren: alta velocidad, larga y media distancia o cercanías."""
     ALTA_VELOCIDAD = "av"
     LARGA_DISTANCIA = "ld"
     MEDIA_DISTANCIA = "md"

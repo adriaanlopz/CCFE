@@ -29,6 +29,7 @@ log = logging.getLogger("ccfe.fuentes")
 
 
 class EstadoFuente:
+    """Estado de lectura de una fuente de Renfe."""
 
     def __init__(self, nombre: str, origen: str) -> None:
         self.nombre: str = nombre
@@ -60,6 +61,7 @@ class EstadoFuente:
 
 
 class LectorFuentes:
+    """Lee las fuentes de Renfe en directo o desde una muestra grabada."""
 
     def __init__(self, modo: str = "directo", carpeta: Optional[Path] = None, http=httpx) -> None:
         if modo not in ("directo", "grabado"):

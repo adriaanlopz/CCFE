@@ -18,6 +18,7 @@ esquema_bearer = HTTPBearer(auto_error=False)
 
 
 class UsuarioToken(BaseModel):
+    """Datos del usuario sacados del token JWT."""
     id: str
     nombre: str
     rol: str

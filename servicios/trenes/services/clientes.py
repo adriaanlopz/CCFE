@@ -5,6 +5,7 @@ from comun.seguridad import token_servicio
 
 
 class ClientesTrenes:
+    """Llamadas del servicio de trenes a red, alertas e incidencias."""
 
     def __init__(self) -> None:
         self.red = ClienteServicio("red", url_de("red"))

@@ -190,12 +190,12 @@ Todas las rutas necesitan `Authorization: Bearer <token>` salvo el login, `/heal
 | alertas | `POST /alertas`, `PUT /avisos-renfe` | supervisor o servicio | Crear alertas y sincronizar avisos |
 | alertas | `GET /avisos-renfe?linea=` | cualquiera | Avisos oficiales de Renfe |
 | incidencias | `GET /tipos` | cualquiera | Tipos de incidencia y gravedades |
-| incidencias | `POST /incidencias` | cualquiera | Registrar una incidencia (avisa a alertas) |
+| incidencias | `POST /incidencias` | operador o supervisor | Registrar una incidencia (avisa a alertas) |
 | incidencias | `GET /incidencias?estado=&activas=`, `GET /incidencias/{id}` | cualquiera | Consultar |
-| incidencias | `PATCH /incidencias/{id}`, `PATCH /incidencias/{id}/estado` | cualquiera | Modificar o cambiar a en curso o resuelta (409 si ya está resuelta) |
+| incidencias | `PATCH /incidencias/{id}`, `PATCH /incidencias/{id}/estado` | operador, mantenimiento o supervisor | Modificar o cambiar a en curso o resuelta (409 si ya está resuelta) |
 | incidencias | `DELETE /incidencias/{id}` | supervisor | Eliminar |
 | incidencias | `GET /incidencias/{id}/afectados`, `GET /incidencias/resumen` | cualquiera | Trenes afectados y recuento por estado |
-| asignaciones | `POST /asignaciones` | cualquiera | Asignar vía de llegada (409 con los conflictos si está ocupada, salvo `forzar`) |
+| asignaciones | `POST /asignaciones` | operador o supervisor | Asignar vía de llegada (409 con los conflictos si está ocupada, salvo `forzar`) |
 | asignaciones | `GET /asignaciones?estacion=&tren_id=`, `GET /asignaciones/{id}` | cualquiera | Consultar |
-| asignaciones | `PATCH /asignaciones/{id}`, `DELETE /asignaciones/{id}` | cualquiera | Cambiar de vía o duración, o quitarla |
+| asignaciones | `PATCH /asignaciones/{id}`, `DELETE /asignaciones/{id}` | operador o supervisor | Cambiar de vía o duración, o quitarla |
 | asignaciones | `GET /estaciones/{codigo}/vias-libres?llegada=&minutos=` | cualquiera | Vías libres en ese horario |

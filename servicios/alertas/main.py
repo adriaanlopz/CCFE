@@ -1,9 +1,9 @@
 from typing import Optional
 
 from fastapi import Depends, HTTPException
-from pydantic import BaseModel, Field
 
 from alertas.models.alerta import Alerta, NivelAlerta
+from alertas.schemas.alerta import AlertaCreate, AlertaRead, AvisoIn
 from alertas.services.alertas_service import AlertasService
 from comun.aplicacion import crear_aplicacion
 from comun.seguridad import UsuarioToken, supervisor_o_servicio, usuario_actual
@@ -17,23 +17,6 @@ def get_servicio() -> AlertasService:
     return servicio
 
 
-class AlertaCreate(BaseModel):
-    tipo: str = Field(default="manual", max_length=30)
-    nivel: NivelAlerta = NivelAlerta.INFO
-    titulo: str = Field(min_length=1, max_length=200)
-    mensaje: str = Field(default="", max_length=1000)
-    tren_id: Optional[str] = None
-    numero: Optional[str] = None
-
-
-class AvisoIn(BaseModel):
-    id: str
-    texto: str = ""
-    lineas: list[str] = []
-    inicio: Optional[str] = None
-    fin: Optional[str] = None
-
-
 def a_dict(alerta: Alerta) -> dict:
     datos = {
         "id": alerta.id, "tipo": alerta.tipo, "nivel": alerta.nivel.value, "titulo": alerta.titulo, "mensaje": alerta.mensaje,
@@ -45,12 +28,12 @@ def a_dict(alerta: Alerta) -> dict:
     return datos
 
 
-@app.post("/alertas", status_code=201, tags=["alertas"])
+@app.post("/alertas", status_code=201, response_model=AlertaRead, response_model_exclude_none=True, tags=["alertas"])
 def alta(datos: AlertaCreate, _: UsuarioToken = Depends(supervisor_o_servicio), alertas: AlertasService = Depends(get_servicio)):
     return a_dict(alertas.crear(datos.tipo, datos.nivel, datos.titulo, datos.mensaje, datos.tren_id, datos.numero))
 
 
-@app.get("/alertas", tags=["alertas"])
+@app.get("/alertas", response_model=list[AlertaRead], response_model_exclude_none=True, tags=["alertas"])
 def lista(
     tipo: Optional[str] = None,
     nivel: Optional[NivelAlerta] = None,
@@ -72,7 +55,7 @@ def leer_todas(usuario: UsuarioToken = Depends(usuario_actual), alertas: Alertas
     return {"marcadas": alertas.marcar_todas(usuario.nombre)}
 
 
-@app.patch("/alertas/{id_alerta}/leida", tags=["alertas"])
+@app.patch("/alertas/{id_alerta}/leida", response_model=AlertaRead, response_model_exclude_none=True, tags=["alertas"])
 def leer(id_alerta: str, usuario: UsuarioToken = Depends(usuario_actual), alertas: AlertasService = Depends(get_servicio)):
     try:
         return a_dict(alertas.marcar_leida(id_alerta, usuario.nombre))
@@ -85,6 +68,6 @@ def sincronizar(avisos: list[AvisoIn], _: UsuarioToken = Depends(supervisor_o_se
     return alertas.sincronizar_avisos([a.model_dump() for a in avisos])
 
 
-@app.get("/avisos-renfe", tags=["avisos"])
+@app.get("/avisos-renfe", response_model=list[AlertaRead], response_model_exclude_none=True, tags=["avisos"])
 def lista_avisos(linea: Optional[str] = None, _: UsuarioToken = Depends(usuario_actual), alertas: AlertasService = Depends(get_servicio)):
     return [a_dict(a) for a in alertas.listar_avisos(linea)]

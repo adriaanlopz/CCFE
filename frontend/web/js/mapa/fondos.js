@@ -50,6 +50,17 @@ export function crearPanes(mapa) {
     pane.style.zIndex = z;
     if (nombre === "etiquetas" || nombre === "vias") pane.style.pointerEvents = "none";
   });
+  const encima = [["tooltipPane", 550], ["popupPane", 560]].map(([nombre, z]) => {
+    const pane = mapa.getContainer().appendChild(mapa.getPane(nombre));
+    pane.style.zIndex = z;
+    return pane;
+  });
+  const alinear = () => {
+    const desplazamiento = mapa.containerPointToLayerPoint([0, 0]).multiplyBy(-1);
+    encima.forEach((pane) => L.DomUtil.setPosition(pane, desplazamiento));
+  };
+  mapa.on("move zoom viewreset moveend zoomend resize", alinear);
+  alinear();
 }
 
 export class Fondo {

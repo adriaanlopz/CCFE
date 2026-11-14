@@ -45,7 +45,7 @@ En la portada pulsa **Entrar** o **Entrar al centro de control** e introduce tu 
 | Pantalla | Qué probar |
 |---|---|
 | Portada | El mapa de España con los trenes moviéndose y las cifras del momento. Pulsa **Entrar al centro de control**. |
-| Mapa | Las vías son de colores y los trenes blancos (negros en el mapa claro), con una franja del color de su tipo o línea. Cada tren apunta hacia donde va, va pegado a su línea y crece o mengua al hacer zoom. Si está en marcha deja una estela por la que corren destellos; si está parado, no. Un aro rojo que late es un tren parado en vía y un punto naranja, retraso de 15 min o más. Acércate a una ciudad para ver los trenes a escala, con sus coches. Pulsa el botón de **capas** (arriba a la derecha) para cambiar entre mapa oscuro, claro, mapa del IGN y satélite, y para activar las vías reales o las estaciones. Escribe en el buscador (o pulsa `/`) un número de tren, una línea (C4) o una estación. Haz doble clic en un tipo de tren o estado para dejar solo ese. |
+| Mapa | Las vías son de colores y los trenes blancos (negros en el mapa claro), con una franja del color de su tipo o línea. Cada tren apunta hacia donde va, va pegado a su línea y crece o mengua al hacer zoom. Si está en marcha deja una estela por la que corren destellos; si está parado, no. Un aro rojo que late es un tren parado en vía; un círculo con «!» junto al tren, retraso de 15 min o más (más grande desde 30 min), y un triángulo rojo, tren afectado por una incidencia. Acércate a una ciudad para ver los trenes a escala, con sus coches. Pulsa el botón de **capas** (arriba a la derecha) para cambiar entre mapa oscuro, claro, mapa del IGN y satélite, y para activar las vías reales o las estaciones. Escribe en el buscador (o pulsa `/`) un número de tren, una línea (C4) o una estación. Haz doble clic en un tipo de tren o estado para dejar solo ese. |
 | Seguir un tren | Pulsa un tren y luego **Seguir en el mapa**: la cámara lo acompaña y el resto se atenúa. Entre lecturas de Renfe el tren sigue avanzando con su velocidad, así que se mueve de forma continua. Si arrastras el mapa, deja de seguirlo; la barra de abajo permite volver a seguirlo. |
 | Ficha del tren | Mira la barra de progreso del viaje, las gráficas de la evolución del retraso y de la velocidad, y la línea de tiempo: paradas pasadas en gris, la siguiente con un pulso, la cuenta atrás de las tres próximas y la hora estimada (con la programada tachada) si va con retraso. Si le afecta una incidencia, aparece arriba con su retraso previsto. |
 | Trenes | Pulsa una cabecera para ordenar, muévete con ↑ ↓ y abre la ficha con Intro. Arriba tienes el resumen por estado y **Exportar** descarga la lista filtrada en CSV. Las filas parpadean cuando cambia el estado o el retraso de un tren. |
@@ -88,7 +88,7 @@ python -m venv .venv
 .venv/Scripts/python -m pytest
 ```
 
-Deben salir 56 pruebas en verde. No necesitan internet ni Docker.
+Deben salir 59 pruebas en verde. No necesitan internet ni Docker.
 
 ## 8. Usar la API desde Python
 

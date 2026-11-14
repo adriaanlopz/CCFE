@@ -1,11 +1,11 @@
-from typing import Literal, Optional
+from typing import Optional
 
 from fastapi import Depends, HTTPException
-from pydantic import BaseModel, Field
 
 from comun.aplicacion import crear_aplicacion
 from comun.seguridad import UsuarioToken, puede_registrar, puede_resolver, solo_supervisor, usuario_actual
 from incidencias.models.incidencia import TIPOS, EstadoIncidencia, Gravedad, Incidencia
+from incidencias.schemas.incidencia import EstadoUpdate, IncidenciaCreate, IncidenciaRead, IncidenciaUpdate
 from incidencias.services.incidencias_service import ClientesIncidencias, IncidenciasService
 
 app = crear_aplicacion("Incidencias", "Incidencias que registran los operadores (averías, obras, vía única...) y los trenes a los que afectan.")
@@ -15,27 +15,6 @@ servicio = IncidenciasService(ClientesIncidencias())
 
 def get_servicio() -> IncidenciasService:
     return servicio
-
-
-class IncidenciaCreate(BaseModel):
-    tipo: Literal["averia", "obras", "via_unica", "meteorologia", "otra"]
-    gravedad: Gravedad = Gravedad.MODERADA
-    titulo: str = Field(min_length=3, max_length=120)
-    descripcion: str = Field(default="", max_length=1000)
-    desde: str = Field(min_length=1, max_length=20)
-    hasta: Optional[str] = Field(default=None, max_length=20)
-    aviso_viajeros: str = Field(default="", max_length=300)
-
-
-class IncidenciaUpdate(BaseModel):
-    titulo: Optional[str] = Field(default=None, min_length=3, max_length=120)
-    descripcion: Optional[str] = Field(default=None, max_length=1000)
-    gravedad: Optional[Gravedad] = None
-    aviso_viajeros: Optional[str] = Field(default=None, max_length=300)
-
-
-class EstadoUpdate(BaseModel):
-    estado: EstadoIncidencia
 
 
 def a_dict(incidencia: Incidencia) -> dict:
@@ -64,7 +43,7 @@ def tipos(_: UsuarioToken = Depends(usuario_actual)):
             "gravedades": [g.value for g in Gravedad], "estados": [e.value for e in EstadoIncidencia]}
 
 
-@app.post("/incidencias", status_code=201, tags=["incidencias"])
+@app.post("/incidencias", status_code=201, response_model=IncidenciaRead, tags=["incidencias"])
 def alta(datos: IncidenciaCreate, usuario: UsuarioToken = Depends(puede_registrar), incidencias: IncidenciasService = Depends(get_servicio)):
     try:
         incidencia = incidencias.crear(datos.tipo, datos.titulo, datos.descripcion, datos.gravedad, datos.desde, datos.hasta,
@@ -74,7 +53,7 @@ def alta(datos: IncidenciaCreate, usuario: UsuarioToken = Depends(puede_registra
     return a_dict(incidencia)
 
 
-@app.get("/incidencias", tags=["incidencias"])
+@app.get("/incidencias", response_model=list[IncidenciaRead], tags=["incidencias"])
 def lista(estado: Optional[EstadoIncidencia] = None, activas: bool = False, _: UsuarioToken = Depends(usuario_actual),
           incidencias: IncidenciasService = Depends(get_servicio)):
     return [a_dict(i) for i in incidencias.listar(estado, activas)]
@@ -85,12 +64,12 @@ def resumen(_: UsuarioToken = Depends(usuario_actual), incidencias: IncidenciasS
     return incidencias.resumen()
 
 
-@app.get("/incidencias/{id_incidencia}", tags=["incidencias"])
+@app.get("/incidencias/{id_incidencia}", response_model=IncidenciaRead, tags=["incidencias"])
 def ficha(id_incidencia: str, _: UsuarioToken = Depends(usuario_actual), incidencias: IncidenciasService = Depends(get_servicio)):
     return a_dict(buscar(incidencias, id_incidencia))
 
 
-@app.patch("/incidencias/{id_incidencia}", tags=["incidencias"])
+@app.patch("/incidencias/{id_incidencia}", response_model=IncidenciaRead, tags=["incidencias"])
 def modificar(id_incidencia: str, datos: IncidenciaUpdate, usuario: UsuarioToken = Depends(puede_resolver),
               incidencias: IncidenciasService = Depends(get_servicio)):
     buscar(incidencias, id_incidencia)
@@ -100,7 +79,7 @@ def modificar(id_incidencia: str, datos: IncidenciaUpdate, usuario: UsuarioToken
         raise HTTPException(409, str(error))
 
 
-@app.patch("/incidencias/{id_incidencia}/estado", tags=["incidencias"])
+@app.patch("/incidencias/{id_incidencia}/estado", response_model=IncidenciaRead, tags=["incidencias"])
 def estado(id_incidencia: str, datos: EstadoUpdate, usuario: UsuarioToken = Depends(puede_resolver),
            incidencias: IncidenciasService = Depends(get_servicio)):
     buscar(incidencias, id_incidencia)
@@ -110,7 +89,7 @@ def estado(id_incidencia: str, datos: EstadoUpdate, usuario: UsuarioToken = Depe
         raise HTTPException(409, str(error))
 
 
-@app.delete("/incidencias/{id_incidencia}", tags=["incidencias"])
+@app.delete("/incidencias/{id_incidencia}", response_model=IncidenciaRead, tags=["incidencias"])
 def baja(id_incidencia: str, _: UsuarioToken = Depends(solo_supervisor), incidencias: IncidenciasService = Depends(get_servicio)):
     buscar(incidencias, id_incidencia)
     return a_dict(incidencias.eliminar(id_incidencia))

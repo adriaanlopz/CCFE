@@ -10,6 +10,7 @@ NIVEL_ALERTA = {Gravedad.LEVE: "info", Gravedad.MODERADA: "aviso", Gravedad.GRAV
 
 
 class ClientesIncidencias:
+    """Llamadas del servicio de incidencias a red, trenes y alertas."""
 
     def __init__(self) -> None:
         self.red = ClienteServicio("red", url_de("red"))
@@ -27,6 +28,7 @@ class ClientesIncidencias:
 
 
 class IncidenciasService:
+    """Registra las incidencias, gestiona su ciclo de vida y avisa a alertas."""
 
     def __init__(self, clientes=None) -> None:
         self.clientes = clientes

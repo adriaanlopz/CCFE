@@ -35,6 +35,7 @@ def entero(valor) -> Optional[int]:
 
 
 class TrenesService:
+    """Sigue los trenes en tiempo real, calcula su estado y genera las alertas."""
 
     def __init__(self, lector: LectorFuentes, clientes=None) -> None:
         self.lector: LectorFuentes = lector

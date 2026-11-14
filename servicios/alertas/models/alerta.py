@@ -5,12 +5,14 @@ from typing import List, Optional
 
 
 class NivelAlerta(str, Enum):
+    """Gravedad de una alerta."""
     INFO = "info"
     AVISO = "aviso"
     CRITICA = "critica"
 
 
 class Alerta:
+    """Aviso del centro de control con su nivel y si se ha leído."""
 
     def __init__(self, titulo: str, mensaje: str, nivel: NivelAlerta, tipo: str = "manual") -> None:
         self.id: str = str(uuid.uuid4())
@@ -32,6 +34,7 @@ class Alerta:
 
 
 class AlertaTren(Alerta):
+    """Alerta ligada a un tren concreto."""
 
     def __init__(self, titulo: str, mensaje: str, nivel: NivelAlerta, tipo: str, tren_id: str, numero: str) -> None:
         super().__init__(titulo, mensaje, nivel, tipo)
@@ -40,6 +43,7 @@ class AlertaTren(Alerta):
 
 
 class AvisoRenfe(Alerta):
+    """Aviso oficial de Renfe sobre una o varias líneas."""
 
     def __init__(self, id_renfe: str, texto: str, lineas: List[str], inicio: Optional[str], fin: Optional[str]) -> None:
         primera = texto.split(". ")[0][:90]

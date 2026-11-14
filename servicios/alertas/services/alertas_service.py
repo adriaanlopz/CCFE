@@ -6,6 +6,7 @@ MAXIMO_ALERTAS = 500
 
 
 class AlertasService:
+    """Guarda las alertas y sincroniza los avisos oficiales de Renfe."""
 
     def __init__(self) -> None:
         self.alertas: Dict[str, Alerta] = {}

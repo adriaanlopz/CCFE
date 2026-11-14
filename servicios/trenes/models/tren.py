@@ -13,6 +13,7 @@ SEGUNDOS_PARADO = 60
 SEGUNDOS_SIN_SENAL = 300
 METROS_CERCA_ESTACION = 600
 VELOCIDAD_MAXIMA_KMH = 350
+VELOCIDAD_MAXIMA_CERCANIAS_KMH = 160
 SEGUNDOS_MINIMOS_VELOCIDAD = 15
 SEGUNDOS_MAXIMOS_VELOCIDAD = 600
 PUNTOS_SERIE = 120
@@ -22,6 +23,7 @@ MINUTOS_PUNTUAL = 5
 
 
 class EstadoTren(str, Enum):
+    """Estado de un tren según su movimiento y su última posición."""
     EN_MARCHA = "en_marcha"
     PARADO_ESTACION = "parado_estacion"
     PARADO_VIA = "parado_via"
@@ -29,6 +31,7 @@ class EstadoTren(str, Enum):
 
 
 class Posicion:
+    """Posición GPS de un tren en un momento."""
 
     def __init__(self, lat: float, lon: float, momento: datetime) -> None:
         self.lat: float = lat
@@ -40,6 +43,9 @@ class Posicion:
 
 
 class Tren(ABC):
+    """Tren en circulación con su historial de posiciones y su retraso."""
+
+    velocidad_maxima_kmh: float = VELOCIDAD_MAXIMA_KMH
 
     def __init__(self, id_tren: str, numero: str) -> None:
         self.id: str = id_tren
@@ -82,7 +88,7 @@ class Tren(ABC):
             if segundos < SEGUNDOS_MINIMOS_VELOCIDAD:
                 continue
             velocidad = actual.distancia_a(anterior) / segundos * 3.6
-            if velocidad <= VELOCIDAD_MAXIMA_KMH:
+            if velocidad <= self.velocidad_maxima_kmh:
                 serie.append((actual.momento, round(velocidad)))
         return serie
 
@@ -120,7 +126,7 @@ class Tren(ABC):
                 return None
             if segundos >= SEGUNDOS_MINIMOS_VELOCIDAD:
                 velocidad = ultima.distancia_a(anterior) / segundos * 3.6
-                return round(velocidad, 1) if velocidad <= VELOCIDAD_MAXIMA_KMH else None
+                return round(velocidad, 1) if velocidad <= self.velocidad_maxima_kmh else None
         return None
 
     @property
@@ -151,6 +157,7 @@ class Tren(ABC):
 
 
 class TrenVisor(Tren):
+    """Tren de AV, LD o MD leído del visor de Renfe."""
 
     def __init__(self, numero: str, codigo_producto: int) -> None:
         super().__init__(f"ld-{numero}", numero)
@@ -177,7 +184,9 @@ class TrenVisor(Tren):
 
 
 class TrenCercanias(Tren):
+    """Tren de Cercanías leído del GTFS en tiempo real."""
 
+    velocidad_maxima_kmh: float = VELOCIDAD_MAXIMA_CERCANIAS_KMH
     PATRON_ETIQUETA = re.compile(r"^(?P<linea>[^-]+)-(?P<numero>[^-]+)(?:-PLATF\.\((?P<via>[^)]+)\))?")
 
     def __init__(self, id_vehiculo: str, etiqueta: str, id_viaje: str) -> None:

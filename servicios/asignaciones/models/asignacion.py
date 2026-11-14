@@ -7,6 +7,7 @@ MINUTOS_MAXIMOS = 120
 
 
 class AsignacionVia:
+    """Reserva de una vía de una estación para un tren durante unos minutos."""
 
     def __init__(self, estacion: str, estacion_nombre: str, via: str, tren_id: str, tren: str, llegada: datetime,
                  minutos: int, asignada_por: str) -> None:
@@ -54,6 +55,7 @@ class AsignacionVia:
 
 
 class ConflictoVia(Exception):
+    """Error al pedir una vía que otro tren ya ocupa en ese horario."""
 
     def __init__(self, conflictos: List[AsignacionVia]) -> None:
         super().__init__("La vía está ocupada en ese horario")

@@ -9,10 +9,12 @@ TIEMPO_ESPERA = float(os.getenv("TIEMPO_ESPERA_HTTP", "5"))
 
 
 class ServicioNoDisponible(Exception):
+    """Otro servicio no responde."""
     pass
 
 
 class ClienteServicio:
+    """Cliente HTTP para llamar a otro microservicio con un token."""
 
     def __init__(self, nombre: str, url_base: str, http=httpx) -> None:
         self.nombre = nombre
