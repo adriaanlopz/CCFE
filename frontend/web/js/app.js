@@ -9,7 +9,7 @@ import * as trenes from "./vistas/trenes.js";
 
 const VISTAS = { mapa, trenes, incidencias };
 const ALIAS = { alertas: "incidencias" };
-const RAPIDOS = ["Adrián", "Carlos", "Jorge", "David", "Eduardo"].map((nombre) => [`${nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()}@ccfe.es`, "ccfe123", nombre]);
+const ROLES = { supervisor: "Supervisor", operador: "Operador", mantenimiento: "Mantenimiento", consulta: "Consulta" };
 const INTERVALO_MS = 5000;
 const TIPOS_ALERTA = { retraso: "Retraso", parado_via: "Parado en vía", fuente: "Fuente de datos", sistema: "Sistema" };
 const PUNTOS_MINI = 120;
@@ -49,14 +49,6 @@ function cerrarAcceso() {
 }
 
 function prepararAcceso() {
-  $("usuarios-rapidos").innerHTML = RAPIDOS.map(([email, clave, texto]) => `<button type="button" class="boton" data-email="${email}" data-clave="${clave}">${texto}</button>`).join("");
-  $("usuarios-rapidos").onclick = (e) => {
-    const boton = e.target.closest("button");
-    if (!boton) return;
-    $("email").value = boton.dataset.email;
-    $("password").value = boton.dataset.clave;
-    $("formulario-acceso").requestSubmit();
-  };
   $("formulario-acceso").onsubmit = async (e) => {
     e.preventDefault();
     $("mensaje-acceso").textContent = "";
@@ -81,6 +73,7 @@ async function iniciar(usuario) {
   desmontarPortada();
   $("aplicacion").hidden = false;
   $("usuario-nombre").textContent = usuario.nombre;
+  $("usuario-rol").textContent = ROLES[usuario.rol] || usuario.rol;
   $("usuario-avatar").textContent = (usuario.nombre || "?").trim().charAt(0).toUpperCase();
   prepararCabecera();
   cambiarVista();

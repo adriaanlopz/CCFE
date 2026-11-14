@@ -14,11 +14,13 @@ def http():
     app.dependency_overrides.clear()
 
 
-def test_los_cinco_miembros_entran_como_supervisores(http):
+def test_cada_miembro_tiene_los_cuatro_perfiles(http):
     for usuario in ("adrian", "carlos", "jorge", "david", "eduardo"):
-        respuesta = http.post("/auth/login", json={"email": f"{usuario}@ccfe.es", "password": "ccfe123"})
-        assert respuesta.status_code == 200 and respuesta.json()["rol"] == "supervisor"
-    assert http.post("/auth/login", json={"email": "adrian@ccfe.es", "password": "mal"}).status_code == 401
+        for perfil in ("supervisor", "operador", "mantenimiento", "consulta"):
+            respuesta = http.post("/auth/login", json={"email": f"{usuario}.{perfil}@ccfe.es", "password": "ccfe123"})
+            assert respuesta.status_code == 200 and respuesta.json()["rol"] == perfil
+    assert http.post("/auth/login", json={"email": "adrian.supervisor@ccfe.es", "password": "mal"}).status_code == 401
+    assert http.post("/auth/login", json={"email": "adrian@ccfe.es", "password": "ccfe123"}).status_code == 401
 
 
 def test_perfil_necesita_token(http):

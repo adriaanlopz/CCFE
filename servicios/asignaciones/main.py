@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from asignaciones.models.asignacion import MINUTOS_MAXIMOS, MINUTOS_MINIMOS, AsignacionVia, ConflictoVia
 from asignaciones.services.asignaciones_service import VIAS_POR_DEFECTO, AsignacionesService
 from comun.aplicacion import crear_aplicacion
-from comun.seguridad import UsuarioToken, usuario_actual
+from comun.seguridad import UsuarioToken, puede_registrar, usuario_actual
 
 app = crear_aplicacion("Asignaciones", "Asignación de vías de llegada en las estaciones, con detección de conflictos entre trenes.")
 
@@ -56,7 +56,7 @@ def buscar(asignaciones: AsignacionesService, id_asignacion: str) -> AsignacionV
 
 
 @app.post("/asignaciones", status_code=201, tags=["asignaciones"])
-def alta(datos: AsignacionCreate, usuario: UsuarioToken = Depends(usuario_actual), asignaciones: AsignacionesService = Depends(get_servicio)):
+def alta(datos: AsignacionCreate, usuario: UsuarioToken = Depends(puede_registrar), asignaciones: AsignacionesService = Depends(get_servicio)):
     try:
         asignacion = asignaciones.crear(datos.estacion, datos.estacion_nombre, datos.via, datos.tren_id, datos.tren,
                                         datos.llegada.replace(tzinfo=None), datos.minutos, usuario.nombre, datos.forzar)
@@ -79,7 +79,7 @@ def ficha(id_asignacion: str, _: UsuarioToken = Depends(usuario_actual), asignac
 
 
 @app.patch("/asignaciones/{id_asignacion}", tags=["asignaciones"])
-def cambiar(id_asignacion: str, datos: AsignacionUpdate, usuario: UsuarioToken = Depends(usuario_actual),
+def cambiar(id_asignacion: str, datos: AsignacionUpdate, usuario: UsuarioToken = Depends(puede_registrar),
             asignaciones: AsignacionesService = Depends(get_servicio)):
     buscar(asignaciones, id_asignacion)
     try:
@@ -89,7 +89,7 @@ def cambiar(id_asignacion: str, datos: AsignacionUpdate, usuario: UsuarioToken =
 
 
 @app.delete("/asignaciones/{id_asignacion}", tags=["asignaciones"])
-def baja(id_asignacion: str, _: UsuarioToken = Depends(usuario_actual), asignaciones: AsignacionesService = Depends(get_servicio)):
+def baja(id_asignacion: str, _: UsuarioToken = Depends(puede_registrar), asignaciones: AsignacionesService = Depends(get_servicio)):
     buscar(asignaciones, id_asignacion)
     return a_dict(asignaciones.eliminar(id_asignacion))
 

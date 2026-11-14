@@ -16,7 +16,7 @@ class Token(BaseModel):
 
 
 class UsuarioCreate(BaseModel):
-    tipo: Literal["operador", "supervisor"]
+    tipo: Literal["consulta", "operador", "mantenimiento", "supervisor"]
     nombre: str = Field(min_length=1)
     email: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     password: str = Field(min_length=8)

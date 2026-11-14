@@ -90,6 +90,19 @@ def test_ciclo_completo(http, operador, supervisor):
     assert http.get(f"/incidencias/{id_incidencia}", headers=operador).status_code == 404
 
 
+def test_permisos_por_perfil(http, operador, supervisor):
+    from conftest import cabeceras
+    mantenimiento, consulta = cabeceras("mantenimiento"), cabeceras("consulta")
+    assert nueva(http, consulta).status_code == 403
+    assert nueva(http, mantenimiento).status_code == 403
+    id_incidencia = nueva(http, operador).json()["id"]
+    assert http.get("/incidencias", headers=consulta).status_code == 200
+    assert http.patch(f"/incidencias/{id_incidencia}/estado", json={"estado": "en_curso"}, headers=consulta).status_code == 403
+    assert http.patch(f"/incidencias/{id_incidencia}/estado", json={"estado": "en_curso"}, headers=mantenimiento).status_code == 200
+    assert http.delete(f"/incidencias/{id_incidencia}", headers=mantenimiento).status_code == 403
+    assert http.delete(f"/incidencias/{id_incidencia}", headers=supervisor).status_code == 200
+
+
 def test_afectados_pide_los_trenes_con_la_geometria(http, operador, clientes):
     id_incidencia = nueva(http, operador).json()["id"]
     afectados = http.get(f"/incidencias/{id_incidencia}/afectados", headers=operador).json()

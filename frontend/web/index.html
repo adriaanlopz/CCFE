@@ -43,17 +43,14 @@
     <button type="button" class="boton-icono cerrar-modal" id="cerrar-acceso" aria-label="Cerrar"><span data-icono="cerrar"></span></button>
     <div class="logo pequeno"><span data-icono="tren"></span></div>
     <h2>Entrar al centro de control</h2>
-    <p class="tenue">Entra con tu cuenta del equipo.</p>
+    <p class="tenue">Entra con tu cuenta personal. Cada perfil tiene sus propios permisos.</p>
     <label for="email">Usuario</label>
-    <input id="email" type="email" autocomplete="username" placeholder="adrian@ccfe.es" required>
+    <input id="email" type="email" autocomplete="username" placeholder="nombre.perfil@ccfe.es" required>
     <label for="password">Contraseña</label>
     <input id="password" type="password" autocomplete="current-password" required>
     <button type="submit" class="boton primario ancho">Entrar</button>
     <div id="mensaje-acceso" class="error"></div>
-    <div class="acceso-rapido">
-      <span class="tenue">Acceso rápido</span>
-      <div id="usuarios-rapidos"></div>
-    </div>
+
   </form>
 </div>
 
@@ -68,7 +65,7 @@
     <button id="boton-alertas" class="boton-icono campana" title="Alertas" aria-label="Alertas"><span data-icono="campana"></span><span id="contador-alertas" class="contador" hidden></span></button>
     <div class="usuario">
       <span class="avatar" id="usuario-avatar">A</span>
-      <div><b id="usuario-nombre"></b></div>
+      <div><b id="usuario-nombre"></b><small id="usuario-rol" class="rol-usuario"></small></div>
       <button id="salir" class="boton-icono" title="Salir" aria-label="Salir"><span data-icono="salir"></span></button>
     </div>
     <div class="progreso-ciclo"><i id="progreso-ciclo"></i></div>

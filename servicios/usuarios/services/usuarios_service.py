@@ -1,7 +1,7 @@
 import os
 from typing import Dict, List, Optional
 
-from usuarios.models.usuario import Operador, Supervisor, Usuario
+from usuarios.models.usuario import Consulta, Mantenimiento, Operador, Supervisor, Usuario
 
 EQUIPO = (
     ("adrian", "Adrián", "mañana"),
@@ -10,6 +10,7 @@ EQUIPO = (
     ("david", "David", "tarde"),
     ("eduardo", "Eduardo", "noche"),
 )
+PERFILES = ("supervisor", "operador", "mantenimiento", "consulta")
 DOMINIO = "ccfe.es"
 
 
@@ -23,7 +24,8 @@ class UsuariosService:
     def _cargar_demo(self) -> None:
         clave = os.getenv("DEMO_PASSWORD", "ccfe123")
         for usuario, nombre, turno in EQUIPO:
-            self.registrar("supervisor", nombre, f"{usuario}@{DOMINIO}", clave, turno)
+            for perfil in PERFILES:
+                self.registrar(perfil, nombre, f"{usuario}.{perfil}@{DOMINIO}", clave, turno)
 
     def registrar(self, tipo: str, nombre: str, email: str, password: str, turno: str = "mañana") -> Usuario:
         if self.buscar_por_email(email):
@@ -32,6 +34,10 @@ class UsuariosService:
             usuario: Usuario = Supervisor(nombre, email, password, turno)
         elif tipo == "operador":
             usuario = Operador(nombre, email, password, turno)
+        elif tipo == "mantenimiento":
+            usuario = Mantenimiento(nombre, email, password, turno)
+        elif tipo == "consulta":
+            usuario = Consulta(nombre, email, password, turno)
         else:
             raise ValueError(f"Tipo de usuario desconocido: {tipo}")
         self.usuarios[usuario.id] = usuario

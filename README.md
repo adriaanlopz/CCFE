@@ -25,7 +25,14 @@ cd CCFE
 docker compose up -d --build
 ```
 
-Abre http://localhost:8090 y entra con el acceso rápido de cualquier miembro (`adrian@ccfe.es` / `ccfe123`).
+Abre http://localhost:8090 y entra con una cuenta personal: `<nombre>.<perfil>@ccfe.es` / `ccfe123` (por ejemplo `adrian.supervisor@ccfe.es`). Cada miembro (adrian, carlos, jorge, david, eduardo) tiene los cuatro perfiles:
+
+| Perfil | Qué puede hacer |
+|---|---|
+| `supervisor` | Todo: registrar, editar, resolver y eliminar incidencias, asignar vías y gestionar usuarios |
+| `operador` | Registrar, editar y resolver incidencias y asignar vías de llegada |
+| `mantenimiento` | Atender incidencias (editar, marcar en curso y resolver); no las registra ni asigna vías |
+| `consulta` | Solo lectura: mapa, trenes, alertas e incidencias |
 
 Sin internet o de madrugada: `TRENES_FUENTES=grabado docker compose up -d`.
 

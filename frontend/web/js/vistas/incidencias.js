@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { acciones, estado, esSupervisor } from "../estado.js";
+import { acciones, estado, esSupervisor, puede } from "../estado.js";
 import { avisar, esc, hace, icono } from "../util.js";
 
 const NIVELES = { critica: "Críticas", aviso: "Avisos", info: "Información" };
@@ -27,14 +27,14 @@ export function montar(destino) {
       <div><h2>Incidencias</h2><p class="subtitulo">Registra averías, obras o vías únicas: CCFE calcula los trenes afectados, su retraso previsto y avisa</p></div>
       <span class="separador"></span>
       <div class="pestanas" id="in-pestanas"><button data-pestana="incidencias">Incidencias</button><button data-pestana="sistema">Alertas</button><button data-pestana="renfe">Avisos de Renfe</button></div>
-      <button class="boton primario" id="in-nueva">${icono("mas")}Nueva incidencia</button>
+      ${puede("incidencias_crear") ? `<button class="boton primario" id="in-nueva">${icono("mas")}Nueva incidencia</button>` : ""}
     </div>
     <div class="resumen-tabla" id="in-filtros"></div>
     <div id="in-lista" class="lista-trabajo"></div>`;
   $("in-pestanas").addEventListener("click", (e) => {
     if (e.target.dataset.pestana) { pestana = e.target.dataset.pestana; $("in-filtros").innerHTML = ""; actualizar(); }
   });
-  $("in-nueva").onclick = () => abrirFormulario(null);
+  if ($("in-nueva")) $("in-nueva").onclick = () => abrirFormulario(null);
   $("in-filtros").addEventListener("click", async (e) => {
     const boton = e.target.closest("[data-nivel], [data-vista]");
     if (boton?.dataset.nivel !== undefined) nivel = boton.dataset.nivel;
@@ -114,8 +114,8 @@ function filaIncidencia(i) {
     </div>
     <div class="fila-acciones">
       ${i.activa ? `<button class="boton mini" data-accion="ver-incidencia" data-id="${esc(i.id)}">${icono("pin")}Ver en el mapa</button>` : ""}
-      ${i.estado === "abierta" ? `<button class="boton mini fantasma" data-accion="estado" data-estado="en_curso" data-id="${esc(i.id)}">En curso</button>` : ""}
-      ${i.activa ? `<button class="boton mini fantasma" data-accion="estado" data-estado="resuelta" data-id="${esc(i.id)}">Resolver</button><button class="boton mini fantasma" data-accion="editar" data-id="${esc(i.id)}">Editar</button>` : ""}
+      ${puede("incidencias_resolver") && i.estado === "abierta" ? `<button class="boton mini fantasma" data-accion="estado" data-estado="en_curso" data-id="${esc(i.id)}">En curso</button>` : ""}
+      ${puede("incidencias_resolver") && i.activa ? `<button class="boton mini fantasma" data-accion="estado" data-estado="resuelta" data-id="${esc(i.id)}">Resolver</button><button class="boton mini fantasma" data-accion="editar" data-id="${esc(i.id)}">Editar</button>` : ""}
       ${esSupervisor() ? `<button class="boton mini fantasma peligro" data-accion="eliminar" data-id="${esc(i.id)}">Eliminar</button>` : ""}
     </div>
   </article>`;

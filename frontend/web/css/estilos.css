@@ -636,3 +636,5 @@ body:has(.panel-lateral.ancho:not([hidden])) .avisos { right: 458px; }
 @media (max-width: 1000px) {
   body:has(.panel-lateral:not([hidden])) .avisos { right: 18px; bottom: auto; top: calc(var(--cabecera) + 12px); }
 }
+
+.rol-usuario { display: block; font-size: 11px; color: var(--tenue); line-height: 1.2; }

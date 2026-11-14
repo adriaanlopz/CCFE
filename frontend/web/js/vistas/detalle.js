@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { acciones, estado } from "../estado.js";
+import { acciones, estado, puede } from "../estado.js";
 import { avisar, chipCategoria, chipEstado, chipLinea, esc, graficaSerie, hace, hora, icono, textoRetraso, velocidadTexto } from "../util.js";
 import * as mapa from "./mapa.js";
 
@@ -73,6 +73,12 @@ async function cargarVia(detalle) {
 function pintarVia(detalle, actual, mensaje = "", conflictos = []) {
   const caja = $("det-via");
   if (!caja) return;
+  if (!puede("vias")) {
+    caja.innerHTML = `<h4>Vía de llegada en ${esc(detalle.estacion_siguiente)}</h4>
+      ${actual ? `<div class="via-actual"><span class="via-numero">${esc(actual.via)}</span><div><b>Vía ${esc(actual.via)} asignada</b><small>${hora(actual.llegada)} a ${hora(actual.salida)} · por ${esc(actual.asignada_por)}</small></div></div>` : '<p class="tenue">Sin vía asignada todavía.</p>'}
+      <p class="tenue">Tu perfil no puede asignar vías.</p>`;
+    return;
+  }
   const horaInicial = actual ? hora(actual.llegada) : horaPorDefecto(detalle);
   const minutos = actual?.minutos || 5;
   caja.innerHTML = `<h4>Vía de llegada en ${esc(detalle.estacion_siguiente)}</h4>

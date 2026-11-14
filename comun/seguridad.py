@@ -72,6 +72,22 @@ def solo_supervisor(usuario: UsuarioToken = Depends(usuario_actual)) -> UsuarioT
     return usuario
 
 
+def con_rol(*roles: str):
+    """Dependencia que solo deja pasar a los roles indicados (el servicio interno siempre puede)."""
+    permitidos = set(roles) | {"servicio"}
+
+    def comprobar(usuario: UsuarioToken = Depends(usuario_actual)) -> UsuarioToken:
+        if usuario.rol not in permitidos:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, f"El perfil «{usuario.rol}» no puede hacer esta operación")
+        return usuario
+
+    return comprobar
+
+
+puede_registrar = con_rol("operador", "supervisor")
+puede_resolver = con_rol("operador", "mantenimiento", "supervisor")
+
+
 def supervisor_o_servicio(usuario: UsuarioToken = Depends(usuario_actual)) -> UsuarioToken:
     if usuario.rol not in ("supervisor", "servicio"):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo un supervisor u otro servicio puede hacer esta operación")

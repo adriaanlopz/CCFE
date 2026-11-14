@@ -38,7 +38,7 @@ La primera vez, el servicio de red descarga los horarios de Renfe (unos 16 MB). 
 
 ## 3. Entrar
 
-En la portada pulsa **Entrar** o **Entrar al centro de control** y elige tu nombre en el acceso rápido (Adrián, Carlos, Jorge, David o Eduardo). Todos entran con los mismos permisos; la contraseña es `ccfe123`.
+En la portada pulsa **Entrar** o **Entrar al centro de control** e introduce tu cuenta personal, con la forma `nombre.perfil@ccfe.es` (por ejemplo `carlos.operador@ccfe.es`). Los nombres son adrian, carlos, jorge, david y eduardo, y los perfiles `supervisor`, `operador`, `mantenimiento` y `consulta`; la contraseña de demostración es `ccfe123`. Los permisos de cada perfil están en el README.
 
 ## 4. Qué mirar en cada pantalla
 

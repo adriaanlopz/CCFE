@@ -46,6 +46,32 @@ class Operador(Usuario):
         return False
 
 
+class Mantenimiento(Operador):
+    """Equipo de vía y material: atiende y resuelve incidencias, pero no las registra ni toca vías de llegada."""
+
+    def __init__(self, nombre: str, email: str, password: str, turno: str = "mañana", especialidad: str = "infraestructura") -> None:
+        super().__init__(nombre, email, password, turno)
+        self.especialidad: str = especialidad
+
+    @property
+    def rol(self) -> str:
+        return "mantenimiento"
+
+    def puede_gestionar(self) -> bool:
+        return False
+
+
+class Consulta(Operador):
+    """Perfil de solo lectura: ve el mapa, los trenes y las incidencias, sin modificar nada."""
+
+    @property
+    def rol(self) -> str:
+        return "consulta"
+
+    def puede_gestionar(self) -> bool:
+        return False
+
+
 class Supervisor(Operador):
 
     def __init__(self, nombre: str, email: str, password: str, turno: str = "mañana", area: str = "operaciones") -> None:

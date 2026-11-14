@@ -4,7 +4,7 @@ from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from comun.aplicacion import crear_aplicacion
-from comun.seguridad import UsuarioToken, solo_supervisor, usuario_actual
+from comun.seguridad import UsuarioToken, puede_registrar, puede_resolver, solo_supervisor, usuario_actual
 from incidencias.models.incidencia import TIPOS, EstadoIncidencia, Gravedad, Incidencia
 from incidencias.services.incidencias_service import ClientesIncidencias, IncidenciasService
 
@@ -65,7 +65,7 @@ def tipos(_: UsuarioToken = Depends(usuario_actual)):
 
 
 @app.post("/incidencias", status_code=201, tags=["incidencias"])
-def alta(datos: IncidenciaCreate, usuario: UsuarioToken = Depends(usuario_actual), incidencias: IncidenciasService = Depends(get_servicio)):
+def alta(datos: IncidenciaCreate, usuario: UsuarioToken = Depends(puede_registrar), incidencias: IncidenciasService = Depends(get_servicio)):
     try:
         incidencia = incidencias.crear(datos.tipo, datos.titulo, datos.descripcion, datos.gravedad, datos.desde, datos.hasta,
                                        usuario.nombre, datos.aviso_viajeros)
@@ -91,7 +91,7 @@ def ficha(id_incidencia: str, _: UsuarioToken = Depends(usuario_actual), inciden
 
 
 @app.patch("/incidencias/{id_incidencia}", tags=["incidencias"])
-def modificar(id_incidencia: str, datos: IncidenciaUpdate, usuario: UsuarioToken = Depends(usuario_actual),
+def modificar(id_incidencia: str, datos: IncidenciaUpdate, usuario: UsuarioToken = Depends(puede_resolver),
               incidencias: IncidenciasService = Depends(get_servicio)):
     buscar(incidencias, id_incidencia)
     try:
@@ -101,7 +101,7 @@ def modificar(id_incidencia: str, datos: IncidenciaUpdate, usuario: UsuarioToken
 
 
 @app.patch("/incidencias/{id_incidencia}/estado", tags=["incidencias"])
-def estado(id_incidencia: str, datos: EstadoUpdate, usuario: UsuarioToken = Depends(usuario_actual),
+def estado(id_incidencia: str, datos: EstadoUpdate, usuario: UsuarioToken = Depends(puede_resolver),
            incidencias: IncidenciasService = Depends(get_servicio)):
     buscar(incidencias, id_incidencia)
     try:

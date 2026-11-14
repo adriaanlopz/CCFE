@@ -23,6 +23,16 @@ export const acciones = {
   seguir: () => {},
 };
 
+const PERMISOS = {
+  incidencias_crear: ["operador", "supervisor"],
+  incidencias_resolver: ["operador", "mantenimiento", "supervisor"],
+  vias: ["operador", "supervisor"],
+};
+
+export function puede(accion) {
+  return (PERMISOS[accion] || []).includes(estado.usuario?.rol);
+}
+
 export function esSupervisor() {
   return estado.usuario?.rol === "supervisor";
 }
