@@ -18,8 +18,8 @@ Todos los trenes de Renfe sobre el mapa de España, en tiempo real.
 ## Arrancar
 
 ```bash
-git clone https://github.com/adriaanlopz/trenops.git
-cd trenops
+git clone https://github.com/adriaanlopz/CCFE.git
+cd CCFE
 docker compose up -d --build
 ```
 
