@@ -1,4 +1,4 @@
-# TrenOps
+# Centro de control ferroviario en España
 
 Todos los trenes de Renfe sobre el mapa de España, en tiempo real.
 
