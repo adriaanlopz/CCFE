@@ -1,6 +1,6 @@
-# Guía de uso de TrenOps
+# Guía de uso de CCFE
 
-Pasos para arrancar TrenOps en tu ordenador, qué mirar en cada pantalla y qué cosas probar.
+Pasos para arrancar CCFE en tu ordenador, qué mirar en cada pantalla y qué cosas probar.
 
 ## 1. Lo que necesitas
 
@@ -12,7 +12,7 @@ Pasos para arrancar TrenOps en tu ordenador, qué mirar en cada pantalla y qué 
 
 ## 2. Arrancar
 
-Abre una terminal en la carpeta `2. Desarrollo\trenops` y ejecuta:
+Abre una terminal en la carpeta `2. Desarrollo\CCFE` y ejecuta:
 
 ```bash
 docker compose up -d --build
@@ -36,25 +36,19 @@ La primera vez, el servicio de red descarga los horarios de Renfe (unos 16 MB). 
 
 ## 3. Entrar
 
-En la portada pulsa **Entrar** (arriba a la derecha) o **Entrar al centro de control**. En la ventana que se abre, pulsa **Adrián · supervisor** o **Adrián · operador**.
-
-| Rol | Qué puede hacer |
-|---|---|
-| Operador | Ver todo y marcar alertas como leídas |
-| Supervisor | Lo mismo, y además forzar una lectura de Renfe y recargar los horarios |
+En la portada pulsa **Entrar** o **Entrar al centro de control** y elige tu nombre en el acceso rápido (Adrián, Carlos, Jorge, David o Eduardo). Todos entran con los mismos permisos; la contraseña es `ccfe123`.
 
 ## 4. Qué mirar en cada pantalla
 
 | Pantalla | Qué probar |
 |---|---|
-| Portada | Antes de entrar verás el mapa de España con los trenes moviéndose y las cifras del momento. **Cómo funciona** explica el sistema en tres pasos (útil para presentarlo). Pulsa **Entrar al centro de control**. |
+| Portada | El mapa de España con los trenes moviéndose y las cifras del momento. Pulsa **Entrar al centro de control**. |
 | Mapa | Las vías son de colores y los trenes blancos (negros en el mapa claro), con una franja del color de su tipo o línea. Cada tren apunta hacia donde va, va pegado a su línea y crece o mengua al hacer zoom. Si está en marcha deja una estela por la que corren destellos; si está parado, no. Un aro rojo que late es un tren parado en vía y un punto naranja, retraso de 15 min o más. Acércate a una ciudad para ver los trenes a escala, con sus coches. Pulsa el botón de **capas** (arriba a la derecha) para cambiar entre mapa oscuro, claro, mapa del IGN y satélite, y para activar las vías reales o las estaciones. Escribe en el buscador (o pulsa `/`) un número de tren, una línea (C4) o una estación. Haz doble clic en un tipo de tren o estado para dejar solo ese. |
 | Seguir un tren | Pulsa un tren y luego **Seguir en el mapa**: la cámara lo acompaña y el resto se atenúa. Entre lecturas de Renfe el tren sigue avanzando con su velocidad, así que se mueve de forma continua. Si arrastras el mapa, deja de seguirlo; la barra de abajo permite volver a seguirlo. |
-| Ficha del tren | Mira la barra de progreso del viaje y la línea de tiempo: paradas ya pasadas en gris, la siguiente con un pulso y la hora estimada en naranja (con la programada tachada) si va con retraso. |
-| Trenes | Ordena por retraso, filtra por tipo o estado y pulsa una fila para abrir la ficha. |
+| Ficha del tren | Mira la barra de progreso del viaje, las gráficas de la evolución del retraso y de la velocidad, y la línea de tiempo: paradas pasadas en gris, la siguiente con un pulso, la cuenta atrás de las tres próximas y la hora estimada (con la programada tachada) si va con retraso. |
+| Trenes | Pulsa una cabecera para ordenar, muévete con ↑ ↓ y abre la ficha con Intro. Arriba tienes el resumen por estado y **Exportar** descarga la lista filtrada en CSV. Las filas parpadean cuando cambia el estado o el retraso de un tren. |
 | Estaciones | Busca una estación en el buscador del mapa (por ejemplo "Irun") o activa la capa **Estaciones** y pulsa una: se abre su ficha con los próximos trenes y su retraso. |
-| Alertas | Pestaña **Detectadas por TrenOps** para las alertas propias y **Avisos oficiales de Renfe** para las incidencias de Cercanías. La campana de arriba cuenta las no leídas. |
-| Fuentes | Cada tarjeta explica qué es la fuente y para qué se usa. Comprueba que las cinco están en **Funcionando**; el historial tiene una barra por lectura (más alta = Renfe tardó más; roja = falló). Abajo hay un glosario. Como supervisor, pulsa **Leer ahora**. |
+| Alertas | Filtra por gravedad (críticas, avisos, información), usa **Ver en el mapa** para ir al tren y **Marcar leída** para dar una alerta por revisada. La pestaña **Avisos oficiales de Renfe** recoge las incidencias de Cercanías. |
 
 ## 5. Qué esperar según la hora
 
@@ -107,7 +101,7 @@ Los horarios descargados se guardan en el volumen `datos_red`, así que el sigui
 |---|---|
 | El puerto 8090 está ocupado | Cambia `8090:80` en `docker-compose.yml` por otro, por ejemplo `8190:80` |
 | El mapa sale gris | No hay internet para las teselas del mapa; los trenes siguen funcionando |
-| Fuentes en rojo | Renfe no responde; TrenOps lo reintenta cada 15 s y avisa en Alertas cuando vuelve |
+| No aparecen trenes | Renfe no responde o es de madrugada; CCFE lo reintenta cada 15 s y avisa en Alertas cuando vuelve |
 | El mapa cambia solo a OpenStreetMap | El proveedor del mapa elegido no responde; elige otro en Capas cuando vuelva |
-| Los trenes no tienen nombre de estación | El servicio de red aún está cargando los horarios; mira **Fuentes** |
+| Los trenes no tienen nombre de estación | El servicio de red aún está cargando los horarios; espera medio minuto |
 | La sesión caduca | El token dura 60 minutos; vuelve a entrar |

@@ -10,10 +10,10 @@ import httpx
 
 URL_GTFS_LD = "https://ssl.renfe.com/gtransit/Fichero_AV_LD/google_transit.zip"
 URL_GTFS_CERCANIAS = "https://ssl.renfe.com/ftransit/Fichero_CER_FOMENTO/fomento_transit.zip"
-AGENTE = "TrenOps/0.1 (proyecto educativo)"
+AGENTE = "CCFE/0.1 (proyecto educativo)"
 HORAS_VALIDEZ = 24
 
-log = logging.getLogger("trenops.red")
+log = logging.getLogger("ccfe.red")
 
 
 def descargar(url: str, destino: Path, horas_validez: int = HORAS_VALIDEZ) -> Path:

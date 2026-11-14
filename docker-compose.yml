@@ -2,7 +2,7 @@ x-servicio: &servicio
   restart: unless-stopped
   environment: &entorno
     TZ: Europe/Madrid
-    JWT_SECRET: ${JWT_SECRET:-trenops-clave-solo-para-desarrollo}
+    JWT_SECRET: ${JWT_SECRET:-ccfe-clave-solo-para-desarrollo-local}
     CORS_ORIGINS: "http://localhost:8090"
     USUARIOS_URL: "http://usuarios:8000"
     RED_URL: "http://red:8000"
@@ -13,14 +13,14 @@ services:
   usuarios:
     <<: *servicio
     build: { context: ., args: { SERVICIO: usuarios } }
-    image: trenops-usuarios:0.1.0
+    image: ccfe-usuarios:0.1.0
     environment: { <<: *entorno, ROOT_PATH: /api/usuarios }
     ports: ["8091:8000"]
 
   red:
     <<: *servicio
     build: { context: ., args: { SERVICIO: red } }
-    image: trenops-red:0.1.0
+    image: ccfe-red:0.1.0
     environment: { <<: *entorno, ROOT_PATH: /api/red, RED_CACHE: /datos }
     volumes: ["datos_red:/datos"]
     ports: ["8092:8000"]
@@ -28,7 +28,7 @@ services:
   trenes:
     <<: *servicio
     build: { context: ., args: { SERVICIO: trenes } }
-    image: trenops-trenes:0.1.0
+    image: ccfe-trenes:0.1.0
     environment:
       <<: *entorno
       ROOT_PATH: /api/trenes
@@ -40,13 +40,13 @@ services:
   alertas:
     <<: *servicio
     build: { context: ., args: { SERVICIO: alertas } }
-    image: trenops-alertas:0.1.0
+    image: ccfe-alertas:0.1.0
     environment: { <<: *entorno, ROOT_PATH: /api/alertas }
     ports: ["8094:8000"]
 
   panel:
     build: { context: ., dockerfile: frontend/Dockerfile }
-    image: trenops-panel:0.1.0
+    image: ccfe-panel:0.1.0
     ports: ["8090:80"]
     volumes:
       - ./frontend/web:/usr/share/nginx/html:ro

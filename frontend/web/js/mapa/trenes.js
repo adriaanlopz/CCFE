@@ -4,6 +4,9 @@ const METROS_GRADO = 111320;
 const MAX_EXTRAPOLACION_S = 45;
 const SUAVIZADO_S = 0.7;
 const SALTO_MAXIMO_M = 5000;
+const SALTO_PISTA_M = 1500;
+const ENGANCHE_PISTA_M = 60;
+const CURVA_MIN_PX = 44;
 const DISTANCIA_TRAZADO_M = 400;
 const RADIO_TOQUE = 13;
 const LARGO_M = { av: 200, ld: 185, md: 100, cercanias: 100 };
@@ -105,9 +108,19 @@ export class Trazado {
     if (proyeccion.d > DISTANCIA_TRAZADO_M) return null;
     const rumboTramo = this.rumboEn(proyeccion.i);
     const sentido = rumbo === null || rumbo === undefined || Math.abs(diferenciaAngulo(rumbo, rumboTramo)) <= 90 ? 1 : -1;
-    const destino = this.punto(proyeccion.s + sentido * metros);
+    const s = Math.max(0, Math.min(this.largo, proyeccion.s + sentido * metros));
+    const destino = this.punto(s);
     const rumboFinal = (this.rumboEn(destino.i) + (sentido > 0 ? 0 : 180)) % 360;
-    return { lat: destino.lat, lon: destino.lon, rumbo: rumboFinal };
+    return { lat: destino.lat, lon: destino.lon, rumbo: rumboFinal, trazado: this, s, sentido };
+  }
+
+  tramo(desde, hasta) {
+    const [a, b] = desde <= hasta ? [desde, hasta] : [hasta, desde];
+    const inicio = this.punto(a), fin = this.punto(b);
+    const puntos = [[inicio.lat, inicio.lon]];
+    for (let i = inicio.i; i < fin.i; i++) puntos.push(this.puntos[i]);
+    puntos.push([fin.lat, fin.lon]);
+    return desde <= hasta ? puntos : puntos.reverse();
   }
 
   partir(lat, lon) {
@@ -317,9 +330,10 @@ export class CapaTrenes {
       if (sobreVia) return sobreVia;
     }
     if (e.via) {
-      const punto = e.via.trazado.punto(e.via.s + e.via.sentido * metros);
+      const s = Math.max(0, Math.min(e.via.trazado.largo, e.via.s + e.via.sentido * metros));
+      const punto = e.via.trazado.punto(s);
       const rumbo = (e.via.trazado.rumboEn(punto.i) + (e.via.sentido > 0 ? 0 : 180)) % 360;
-      return { lat: punto.lat, lon: punto.lon, rumbo };
+      return { lat: punto.lat, lon: punto.lon, rumbo, trazado: e.via.trazado, s, sentido: e.via.sentido };
     }
     if (!enMarcha || tren.rumbo === null || tren.rumbo === undefined) return { lat: e.baseLat, lon: e.baseLon, rumbo: tren.rumbo };
     const [lat, lon] = mover(e.baseLat, e.baseLon, tren.rumbo, metros);
@@ -338,17 +352,25 @@ export class CapaTrenes {
     }
     for (const e of this.estados.values()) {
       const objetivo = this.objetivo(e);
-      if (e.previo) {
-        const avance = distancia(e.previo.lat, e.previo.lon, objetivo.lat, objetivo.lon);
-        const esperado = ((e.tren.velocidad_kmh || 0) / 3.6) * paso * 1.5 + 1;
-        if (avance <= esperado) {
-          e.lat += objetivo.lat - e.previo.lat;
-          e.lon += objetivo.lon - e.previo.lon;
+      if (objetivo.trazado && e.pista === objetivo.trazado && e.sentidoPista === objetivo.sentido) {
+        this.avanzarPorPista(e, objetivo, paso, k);
+      } else {
+        if (e.previo) {
+          const avance = distancia(e.previo.lat, e.previo.lon, objetivo.lat, objetivo.lon);
+          const esperado = ((e.tren.velocidad_kmh || 0) / 3.6) * paso * 1.5 + 1;
+          if (avance <= esperado) {
+            e.lat += objetivo.lat - e.previo.lat;
+            e.lon += objetivo.lon - e.previo.lon;
+          }
+        }
+        e.lat += (objetivo.lat - e.lat) * k;
+        e.lon += (objetivo.lon - e.lon) * k;
+        e.pista = null;
+        if (objetivo.trazado && distancia(e.lat, e.lon, objetivo.lat, objetivo.lon) < ENGANCHE_PISTA_M) {
+          Object.assign(e, { pista: objetivo.trazado, sentidoPista: objetivo.sentido, s: objetivo.s, lat: objetivo.lat, lon: objetivo.lon });
         }
       }
       e.previo = { lat: objetivo.lat, lon: objetivo.lon };
-      e.lat += (objetivo.lat - e.lat) * k;
-      e.lon += (objetivo.lon - e.lon) * k;
       if (objetivo.rumbo !== null && objetivo.rumbo !== undefined) {
         e.rumbo = e.rumbo === null || e.rumbo === undefined ? objetivo.rumbo : (e.rumbo + diferenciaAngulo(e.rumbo, objetivo.rumbo) * Math.min(1, k * 2) + 360) % 360;
       }
@@ -362,6 +384,22 @@ export class CapaTrenes {
     if (this.alFotograma) this.alFotograma();
     if (!this.zoomando) this.dibujar(ahora);
     this.bucle = requestAnimationFrame((t) => this.fotograma(t));
+  }
+
+  avanzarPorPista(e, objetivo, paso, k) {
+    const pista = objetivo.trazado;
+    const sentido = objetivo.sentido;
+    const velocidad = (e.tren.velocidad_kmh || 0) / 3.6;
+    const enMarcha = e.tren.estado === "en_marcha" && velocidad >= 1.5;
+    const delante = (objetivo.s - e.s) * sentido;
+    if (Math.abs(delante) > SALTO_PISTA_M) e.s = objetivo.s;
+    else if (delante > 0) e.s += sentido * Math.min(delante, (enMarcha ? velocidad * paso : 0) + delante * k);
+    else if (!enMarcha && delante < -15) e.s += sentido * delante * k * 0.25;
+    e.s = Math.max(0, Math.min(pista.largo, e.s));
+    const punto = pista.punto(e.s);
+    e.lat = punto.lat;
+    e.lon = punto.lon;
+    objetivo.rumbo = (pista.rumboEn(punto.i) + (sentido > 0 ? 0 : 180)) % 360;
   }
 
   buscar(punto, radio = RADIO_TOQUE) {
@@ -508,6 +546,15 @@ export class CapaTrenes {
       ctx.lineWidth = 2;
       ctx.stroke();
     }
+    if (e.pista && L >= CURVA_MIN_PX && tren.estado !== "sin_senal") {
+      ctx.restore();
+      if (this.figuraCurva(ctx, e, m, tono)) {
+        this.insignia(ctx, tren, p, L, tono);
+        return;
+      }
+      ctx.save();
+      ctx.translate(p.x, p.y);
+    }
     ctx.rotate(rad(e.rumbo ?? 90));
     const morro = Math.min(W * 1.4, L * 0.3);
     const radio = W * 0.32;
@@ -569,6 +616,10 @@ export class CapaTrenes {
       }
     }
     ctx.restore();
+    this.insignia(ctx, tren, p, L, tono);
+  }
+
+  insignia(ctx, tren, p, L, tono) {
     const retraso = tren.retraso_min || 0;
     if (retraso >= 15 && L >= 12) {
       const r = retraso >= 30 ? 5 : 4.2;
@@ -590,8 +641,66 @@ export class CapaTrenes {
     }
   }
 
+  figuraCurva(ctx, e, m, tono) {
+    const largoM = m.largo * m.metrosPixel;
+    const sentido = e.sentidoPista;
+    const pista = e.pista;
+    const cola = e.s - (sentido * largoM) / 2;
+    const cabeza = e.s + (sentido * largoM) / 2;
+    if (Math.min(cola, cabeza) < 0 || Math.max(cola, cabeza) > pista.largo) return false;
+    const aPantalla = ([lat, lon]) => this.mapa.latLngToContainerPoint([lat, lon]);
+    const puntos = pista.tramo(cola, cabeza).map(aPantalla);
+    if (puntos.length < 2) return false;
+    const W = m.ancho;
+    const trazar = () => {
+      ctx.beginPath();
+      ctx.moveTo(puntos[0].x, puntos[0].y);
+      for (let i = 1; i < puntos.length; i++) ctx.lineTo(puntos[i].x, puntos[i].y);
+    };
+    const travesano = (s, ancho, color, grosor) => {
+      const delta = m.metrosPixel * 2;
+      const a = aPantalla(Object.values(pista.punto(s - delta)).slice(0, 2));
+      const b = aPantalla(Object.values(pista.punto(s + delta)).slice(0, 2));
+      const largo = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const nx = -(b.y - a.y) / largo, ny = (b.x - a.x) / largo;
+      const centro = aPantalla(Object.values(pista.punto(s)).slice(0, 2));
+      ctx.beginPath();
+      ctx.moveTo(centro.x - (nx * ancho) / 2, centro.y - (ny * ancho) / 2);
+      ctx.lineTo(centro.x + (nx * ancho) / 2, centro.y + (ny * ancho) / 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = grosor;
+      ctx.stroke();
+    };
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    trazar();
+    ctx.strokeStyle = tono.borde;
+    ctx.lineWidth = W + 3;
+    ctx.stroke();
+    trazar();
+    ctx.strokeStyle = tono.cuerpo;
+    ctx.lineWidth = W;
+    ctx.stroke();
+    ctx.lineCap = "butt";
+    trazar();
+    ctx.strokeStyle = colorTren(e.tren);
+    ctx.lineWidth = Math.max(1.6, W * 0.36);
+    ctx.stroke();
+    const tramo = largoM / m.coches;
+    if (m.coches > 1 && tramo / m.metrosPixel >= 9) {
+      ctx.globalAlpha *= 0.6;
+      for (let i = 1; i < m.coches; i++) travesano(cola + sentido * tramo * i, W - 1, tono.borde, 1);
+      ctx.globalAlpha /= 0.6;
+    }
+    travesano(cabeza - sentido * W * 0.75 * m.metrosPixel, W * 0.62, tono.cristal, Math.max(1.5, W * 0.4));
+    ctx.restore();
+    return true;
+  }
+
   etiqueta(ctx, tren, p, m, tono, fuerte) {
-    const texto = tren.linea ? `${tren.linea} ${tren.numero}` : `${tren.categoria === "cercanias" ? "" : CORTOS[tren.categoria] + " "}${tren.numero}`;
+    const base = tren.linea ? `${tren.linea} ${tren.numero}` : `${tren.categoria === "cercanias" ? "" : CORTOS[tren.categoria] + " "}${tren.numero}`;
+    const texto = (tren.retraso_min || 0) >= 5 ? `${base}  +${tren.retraso_min}'` : base;
     ctx.save();
     ctx.font = `${fuerte ? 700 : 600} ${fuerte ? 12 : 11}px Inter, "Segoe UI", system-ui, sans-serif`;
     ctx.textBaseline = "middle";

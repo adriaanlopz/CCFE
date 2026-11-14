@@ -222,3 +222,30 @@ def test_resumen_publico_sin_token(http_api):
     assert datos["total"] == 17 and len(datos["trenes"]) == 17
     assert {"lat", "lon", "rumbo", "categoria", "estado"} <= set(datos["trenes"][0])
     assert "titulo" not in datos["trenes"][0]
+
+
+def test_series_de_indicadores_y_de_cada_tren(entorno):
+    servicio, _ = entorno
+    servicio.trenes["ld-04167"].retraso_min = 80
+    servicio.actualizar(AHORA + timedelta(seconds=15))
+    serie = servicio.estadisticas()["serie"]
+    assert len(serie) == 2 and {"t", "total", "en_marcha", "puntualidad", "retraso_medio"} <= set(serie[0])
+    detalle = servicio.detalle("ld-04167")
+    assert [r for _, r in detalle["serie_retraso"]] == [73, 73]
+    alvia = servicio.trenes["ld-04167"]
+    alvia.registrar_posicion(43.33, -1.97, AHORA + timedelta(seconds=60))
+    assert all(0 <= v <= 350 for _, v in servicio.detalle("ld-04167")["serie_velocidad"])
+
+
+def test_un_salto_de_retraso_sin_confirmar_no_se_acepta():
+    tren = TrenVisor("00004", 2)
+    tren.actualizar_retraso(0)
+    tren.actualizar_retraso(91)
+    assert tren.retraso_min == 0
+    tren.actualizar_retraso(0)
+    assert tren.retraso_min == 0
+    tren.actualizar_retraso(45)
+    tren.actualizar_retraso(47)
+    assert tren.retraso_min == 47
+    tren.actualizar_retraso(52)
+    assert tren.retraso_min == 52

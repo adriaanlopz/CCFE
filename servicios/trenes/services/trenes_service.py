@@ -1,5 +1,6 @@
 import logging
 import re
+from collections import deque
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
@@ -9,11 +10,12 @@ from trenes.models.producto import Categoria
 from trenes.models.tren import METROS_CERCA_ESTACION, EstadoTren, Tren, TrenCercanias, TrenVisor
 from trenes.services.fuentes import LectorFuentes
 
-log = logging.getLogger("trenops.trenes")
+log = logging.getLogger("ccfe.trenes")
 UMBRALES_RETRASO = ((60, "critica"), (30, "aviso"))
 SEGUNDOS_AVISO_PARADO_VIA = 300
 MINUTOS_OLVIDO = 15
 PUNTOS_ESTELA = 8
+PUNTOS_SERIE_RED = 240
 PATRON_RUTA = re.compile(r"^(?P<nucleo>\d{2})T\d{4}(?P<linea>.+)$")
 
 
@@ -47,6 +49,7 @@ class TrenesService:
         self._retraso_avisado: Dict[str, int] = {}
         self._parado_avisado: set = set()
         self._fuentes_caidas: set = set()
+        self.serie: deque = deque(maxlen=PUNTOS_SERIE_RED)
 
     def actualizar(self, ahora: Optional[datetime] = None) -> List[dict]:
         ahora = ahora or datetime.now()
@@ -63,8 +66,21 @@ class TrenesService:
                             "mensaje": f"{len(self.trenes)} trenes en circulación al arrancar"})
         self.ciclos += 1
         self.actualizado_en = ahora
+        for tren in list(self.trenes.values()):
+            if tren.visto_en == ahora:
+                tren.anotar_retraso(ahora)
+        self._anotar_serie(ahora)
         self._enviar(eventos)
         return eventos
+
+    def _anotar_serie(self, ahora: datetime) -> None:
+        resumen = self._resumen()
+        self.serie.append({
+            "t": ahora.isoformat(timespec="seconds"), "total": resumen["total"],
+            "en_marcha": resumen["por_estado"]["en_marcha"], "parado_estacion": resumen["por_estado"]["parado_estacion"],
+            "parado_via": resumen["por_estado"]["parado_via"],
+            "puntualidad": resumen["puntualidad"], "retraso_medio": resumen["retraso_medio"],
+        })
 
     def _leer_visor(self, ahora: datetime) -> Optional[set]:
         try:
@@ -92,7 +108,7 @@ class TrenesService:
             tren.registrar_posicion(float(dato["latitud"]), float(dato["longitud"]), momento)
             if self.lector.modo == "grabado":
                 tren.ultimo_movimiento = ahora
-            tren.retraso_min = entero(dato.get("ultRetraso"))
+            tren.actualizar_retraso(entero(dato.get("ultRetraso")))
             tren.estacion_anterior = dato.get("codEstAnt")
             tren.estacion_siguiente = dato.get("codEstSig")
             tren.origen = dato.get("codOrigen")
@@ -146,7 +162,7 @@ class TrenesService:
                 tren.ultimo_movimiento = ahora
             tren.estado_gtfs = vehiculo.get("currentStatus")
             tren.estacion_siguiente = vehiculo.get("stopId")
-            tren.retraso_min = retrasos.get(id_viaje, tren.retraso_min)
+            tren.actualizar_retraso(retrasos.get(id_viaje))
             tren.visto_en = ahora
             vistos.add(tren.id)
         return vistos
@@ -316,7 +332,7 @@ class TrenesService:
         return [[round(p.lat, 5), round(p.lon, 5)] for p in puntos]
 
     def publico(self) -> dict:
-        estadisticas = self.estadisticas()
+        estadisticas = self._resumen()
         trenes = []
         for tren in list(self.trenes.values()):
             posicion = tren.posicion
@@ -413,6 +429,8 @@ class TrenesService:
         datos.update({
             "recorrido": paradas, "trazado": secuencia,
             "historial": [[p.lat, p.lon] for p in list(tren.historial)],
+            "serie_retraso": [[m.isoformat(timespec="seconds"), r] for m, r in tren.serie_retraso],
+            "serie_velocidad": [[m.isoformat(timespec="seconds"), v] for m, v in tren.serie_velocidad()],
         })
         return datos
 
@@ -428,6 +446,9 @@ class TrenesService:
         return sorted(resultado, key=lambda r: r["estimada"] or "99:99")
 
     def estadisticas(self) -> dict:
+        return {**self._resumen(), "serie": list(self.serie)}
+
+    def _resumen(self) -> dict:
         datos = [self.a_dict(t) for t in list(self.trenes.values())]
         con_retraso = [max(0, d["retraso_min"]) for d in datos if d["retraso_min"] is not None]
         por_categoria = {c.value: sum(d["categoria"] == c.value for d in datos) for c in Categoria}

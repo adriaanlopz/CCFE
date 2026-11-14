@@ -1,16 +1,17 @@
 import { api, cerrarSesion, entrar, onCaducada, sesion } from "./api.js";
 import { acciones, estado } from "./estado.js";
 import { desmontarPortada, montarPortada } from "./portada.js";
-import { animarNumero, avisar, esc, hace, pintarIconos } from "./util.js";
+import { animarNumero, avisar, esc, hace, miniGrafica, pintarIconos } from "./util.js";
 import * as alertas from "./vistas/alertas.js";
 import * as detalle from "./vistas/detalle.js";
-import * as fuentes from "./vistas/fuentes.js";
 import * as mapa from "./vistas/mapa.js";
 import * as trenes from "./vistas/trenes.js";
 
-const VISTAS = { mapa, trenes, alertas, fuentes };
-const RAPIDOS = [["adrian.operador@trenops.es", "operador123", "Adrián · operador"], ["adrian.supervisor@trenops.es", "supervisor123", "Adrián · supervisor"]];
-const INTERVALO_MS = 10000;
+const VISTAS = { mapa, trenes, alertas };
+const RAPIDOS = ["Adrián", "Carlos", "Jorge", "David", "Eduardo"].map((nombre) => [`${nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()}@ccfe.es`, "ccfe123", nombre]);
+const INTERVALO_MS = 5000;
+const TIPOS_ALERTA = { retraso: "Retraso", parado_via: "Parado en vía", fuente: "Fuente de datos", sistema: "Sistema" };
+const PUNTOS_MINI = 120;
 const KPIS = [
   ["total", "En circulación"],
   ["en_marcha", "En marcha"],
@@ -68,7 +69,7 @@ function prepararAcceso() {
 
 function prepararCabecera() {
   $("indicadores").innerHTML = KPIS.map(([clave, titulo]) => `
-    <div class="kpi" data-kpi="${clave}"><small>${titulo}</small><b data-valor="">-</b>${clave === "puntualidad" ? '<span class="kpi-barra"><i></i></span>' : ""}</div>`).join("");
+    <div class="kpi" data-kpi="${clave}"><small>${titulo}</small><div class="kpi-fila"><b data-valor="">-</b><span class="kpi-mini"></span></div></div>`).join("");
 }
 
 async function iniciar(usuario) {
@@ -79,7 +80,6 @@ async function iniciar(usuario) {
   desmontarPortada();
   $("aplicacion").hidden = false;
   $("usuario-nombre").textContent = usuario.nombre;
-  $("usuario-rol").textContent = usuario.rol;
   $("usuario-avatar").textContent = (usuario.nombre || "?").trim().charAt(0).toUpperCase();
   prepararCabecera();
   cambiarVista();
@@ -95,11 +95,11 @@ async function refrescar() {
   if (ocupado || !estado.usuario) return;
   ocupado = true;
   try {
-    const [lista, estadisticas, resumen, recientes, estadoFuentes] = await Promise.all([
-      api("/trenes/trenes"), api("/trenes/estadisticas"), api("/alertas/alertas/resumen"), api("/alertas/alertas?limite=60"), api("/trenes/fuentes"),
+    const [lista, estadisticas, resumen, recientes] = await Promise.all([
+      api("/trenes/trenes"), api("/trenes/estadisticas"), api("/alertas/alertas/resumen"), api("/alertas/alertas?limite=60"),
     ]);
     avisarNuevas(recientes);
-    Object.assign(estado, { trenes: lista, estadisticas, resumenAlertas: resumen, alertas: recientes, fuentes: estadoFuentes, ultimaLectura: Date.now() });
+    Object.assign(estado, { trenes: lista, estadisticas, resumenAlertas: resumen, alertas: recientes, ultimaLectura: Date.now() });
     pintar();
   } catch (error) {
     if (estado.usuario) avisar(error.message, "error");
@@ -130,6 +130,7 @@ function pintar() {
 function pintarReloj() {
   const ahora = new Date();
   $("reloj-hora").textContent = ahora.toLocaleTimeString("es-ES");
+  $("reloj-fecha").textContent = ahora.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" });
   const e = estado.estadisticas;
   const segundos = e?.actualizado ? (Date.now() - new Date(e.actualizado)) / 1000 : Infinity;
   const vivo = e?.modo === "directo" && segundos < 90;
@@ -151,12 +152,14 @@ function pintarCabecera() {
     if (!caja) continue;
     const formato = clave === "puntualidad" ? (v) => `${Math.round(v)}%` : clave === "retraso_medio" ? (v) => `${v.toFixed(1)} min` : undefined;
     animarNumero(caja.querySelector("b"), valores[clave], formato);
+    const serie = (e.serie || []).slice(-PUNTOS_MINI).map((p) => p[clave]).filter((v) => typeof v === "number");
+    caja.querySelector(".kpi-mini").innerHTML = miniGrafica(serie);
+    if (serie.length > 1) caja.title = `Última media hora: mínimo ${Math.round(Math.min(...serie) * 10) / 10}, máximo ${Math.round(Math.max(...serie) * 10) / 10}`;
   }
   const via = document.querySelector('[data-kpi="parado_via"]');
   via.className = `kpi ${e.por_estado.parado_via ? "malo" : "bueno"}`;
   const puntual = document.querySelector('[data-kpi="puntualidad"]');
   puntual.className = `kpi ${e.puntualidad >= 85 ? "bueno" : e.puntualidad >= 70 ? "regular" : "malo"}`;
-  puntual.querySelector(".kpi-barra i").style.width = `${e.puntualidad}%`;
   document.querySelector('[data-kpi="retraso_medio"]').className = `kpi ${e.retraso_medio > 10 ? "regular" : ""}`;
   const sinLeer = estado.resumenAlertas?.sin_leer || 0;
   $("contador-alertas").hidden = sinLeer === 0;
@@ -168,17 +171,13 @@ function pintarNavegacion() {
   const sinLeer = estado.resumenAlertas?.sin_leer || 0;
   $("insignia-alertas").hidden = sinLeer === 0;
   $("insignia-alertas").textContent = sinLeer > 99 ? "99+" : sinLeer;
-  const lista = estado.fuentes?.fuentes || [];
-  const caidas = lista.filter((f) => !f.disponible).length;
-  $("estado-fuentes").className = `estado-fuentes ${!lista.length ? "" : caidas ? "mal" : "bien"}`;
-  $("estado-fuentes").title = caidas ? `${caidas} fuentes sin datos` : "Todas las fuentes funcionan";
   $("nav-modo").textContent = estado.estadisticas?.modo === "grabado" ? "modo grabado" : "en directo";
   $("nav-modo").className = `modo ${estado.estadisticas?.modo === "grabado" ? "grabado" : ""}`;
 }
 
 function pintarAlertas() {
   if ($("panel-alertas").hidden) return;
-  $("lista-alertas").innerHTML = estado.alertas.map((a) => `<div class="alerta ${esc(a.nivel)} ${a.leida ? "leida" : ""}" ${a.tren_id ? `data-tren="${esc(a.tren_id)}"` : ""}><b>${esc(a.titulo)}</b><p>${esc(a.mensaje)}</p><small>${hace(a.fecha)} · ${esc(a.tipo)}</small></div>`).join("")
+  $("lista-alertas").innerHTML = estado.alertas.map((a) => `<div class="alerta ${esc(a.nivel)} ${a.leida ? "leida" : ""}" ${a.tren_id ? `data-tren="${esc(a.tren_id)}"` : ""}><b>${esc(a.titulo)}</b><p>${esc(a.mensaje)}</p><small>${hace(a.fecha)} · ${esc(TIPOS_ALERTA[a.tipo] || a.tipo)}</small></div>`).join("")
     || '<p class="vacio">Sin alertas</p>';
 }
 
@@ -241,7 +240,6 @@ document.addEventListener("click", (e) => {
   else $(cerrar.dataset.cerrar).hidden = true;
 });
 document.querySelectorAll("[data-entrar]").forEach((b) => { b.onclick = abrirAcceso; });
-document.querySelectorAll("[data-ir]").forEach((b) => { b.onclick = () => $(b.dataset.ir).scrollIntoView({ behavior: "smooth" }); });
 $("cerrar-acceso").onclick = cerrarAcceso;
 $("acceso").onclick = (e) => { if (e.target === $("acceso")) cerrarAcceso(); };
 document.addEventListener("keydown", (e) => {

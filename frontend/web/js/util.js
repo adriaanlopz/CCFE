@@ -129,7 +129,7 @@ export function animarNumero(elemento, valor, formato = (v) => Math.round(v).toL
 
 export function preferencia(clave, porDefecto) {
   try {
-    const valor = localStorage.getItem(`trenops.${clave}`);
+    const valor = localStorage.getItem(`ccfe.${clave}`);
     return valor === null ? porDefecto : JSON.parse(valor);
   } catch (e) {
     return porDefecto;
@@ -137,5 +137,38 @@ export function preferencia(clave, porDefecto) {
 }
 
 export function guardarPreferencia(clave, valor) {
-  try { localStorage.setItem(`trenops.${clave}`, JSON.stringify(valor)); } catch (e) {}
+  try { localStorage.setItem(`ccfe.${clave}`, JSON.stringify(valor)); } catch (e) {}
+}
+
+export function miniGrafica(valores, ancho = 56, alto = 18) {
+  if (valores.length < 2) return "";
+  const minimo = Math.min(...valores), maximo = Math.max(...valores);
+  const rango = maximo - minimo || 1;
+  const x = (i) => 1 + (i / (valores.length - 1)) * (ancho - 4);
+  const y = (v) => alto - 2 - ((v - minimo) / rango) * (alto - 5);
+  const puntos = valores.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+  return `<svg class="mini" viewBox="0 0 ${ancho} ${alto}" width="${ancho}" height="${alto}" aria-hidden="true">
+    <path class="area" d="M${x(0).toFixed(1)},${alto} L${puntos.join(" L")} L${x(valores.length - 1).toFixed(1)},${alto} Z"/>
+    <polyline points="${puntos.join(" ")}"/><circle cx="${x(valores.length - 1).toFixed(1)}" cy="${y(valores[valores.length - 1]).toFixed(1)}" r="1.9"/></svg>`;
+}
+
+export function graficaSerie(serie, unidad) {
+  if (!serie || serie.length < 2) return '<p class="tenue grafica-vacia">Aún no hay suficientes lecturas: la gráfica se llena sola cada 15 s.</p>';
+  const ancho = 320, alto = 74;
+  const valores = serie.map(([, v]) => v);
+  const tiempos = serie.map(([t]) => new Date(t).getTime());
+  const minimo = Math.min(0, ...valores), maximo = Math.max(...valores, minimo + 1);
+  const x = (t) => 4 + ((t - tiempos[0]) / Math.max(1, tiempos[tiempos.length - 1] - tiempos[0])) * (ancho - 8);
+  const y = (v) => alto - 6 - ((v - minimo) / (maximo - minimo)) * (alto - 14);
+  const puntos = serie.map(([, v], i) => `${x(tiempos[i]).toFixed(1)},${y(v).toFixed(1)}`);
+  const ultimo = valores[valores.length - 1];
+  return `<div class="grafica">
+    <svg viewBox="0 0 ${ancho} ${alto}" preserveAspectRatio="none" aria-hidden="true">
+      <line class="eje" x1="0" x2="${ancho}" y1="${y(maximo).toFixed(1)}" y2="${y(maximo).toFixed(1)}"/>
+      <line class="eje" x1="0" x2="${ancho}" y1="${y(minimo).toFixed(1)}" y2="${y(minimo).toFixed(1)}"/>
+      <path class="area" d="M${x(tiempos[0]).toFixed(1)},${y(minimo).toFixed(1)} L${puntos.join(" L")} L${x(tiempos[tiempos.length - 1]).toFixed(1)},${y(minimo).toFixed(1)} Z"/>
+      <polyline points="${puntos.join(" ")}"/>
+    </svg>
+    <div class="grafica-pie"><span>${hora(serie[0][0])}</span><span>máx. ${Math.round(maximo)} ${unidad} · ahora <b>${Math.round(ultimo)} ${unidad}</b></span><span>${hora(serie[serie.length - 1][0])}</span></div>
+  </div>`;
 }

@@ -4,7 +4,7 @@ import os
 import httpx
 from fastapi import HTTPException
 
-log = logging.getLogger("trenops")
+log = logging.getLogger("ccfe")
 TIEMPO_ESPERA = float(os.getenv("TIEMPO_ESPERA_HTTP", "5"))
 
 

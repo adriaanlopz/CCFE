@@ -26,7 +26,7 @@ async function leer() {
     capa?.datos(ultimo.trenes, () => true);
     pintarCifras();
   } catch (error) {
-    $("pc-estado").textContent = "Sin conexión con TrenOps";
+    $("pc-estado").textContent = "Sin conexión con CCFE";
   }
 }
 

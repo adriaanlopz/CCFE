@@ -507,3 +507,78 @@ input::placeholder { color: var(--tenue); }
   .flujo-datos { grid-template-columns: 1fr; gap: 8px; }
   .flujo-datos > i { display: none; }
 }
+
+.kpi-fila { display: flex; align-items: center; gap: 8px; }
+.kpi-mini { display: inline-flex; opacity: .9; }
+.mini polyline { fill: none; stroke: var(--verde); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; }
+.mini .area { fill: rgba(62, 207, 142, .12); }
+.mini circle { fill: var(--verde); }
+.kpi.malo .mini polyline, .kpi.malo .mini circle { stroke: var(--rojo); fill: var(--rojo); }
+.kpi.malo .mini polyline { fill: none; }
+.kpi.malo .mini .area { fill: rgba(255, 90, 79, .12); }
+.en-directo b em { font-style: normal; font-family: var(--fuente); font-weight: 500; font-size: 11px; color: var(--suave); margin-left: 8px; text-transform: capitalize; letter-spacing: 0; }
+.grafica { margin-top: 6px; }
+.grafica svg { width: 100%; height: 74px; display: block; background: var(--superficie-2); border-radius: 6px; }
+.grafica polyline { fill: none; stroke: var(--verde); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.grafica .area { fill: rgba(62, 207, 142, .1); }
+.grafica .eje { stroke: rgba(255, 255, 255, .08); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.grafica-pie { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; font-size: 11px; color: var(--tenue); font-variant-numeric: tabular-nums; }
+.grafica-pie b { color: var(--texto); }
+.grafica-vacia { margin: 4px 0 0; }
+.linea-tiempo .nombre small.cuenta { display: block; font-size: 11px; font-weight: 500; color: var(--suave); }
+
+.buscador.compacto { width: 240px; }
+.buscador.compacto input { padding-top: 7px; padding-bottom: 7px; }
+.buscador.compacto > .icono { top: 9px; }
+.resumen-tabla { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 10px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); font-size: 12.5px; color: var(--suave); }
+.resumen-tabla b { color: var(--texto); font-variant-numeric: tabular-nums; margin-left: 3px; }
+.tabla-contenedor { padding: 0; overflow: auto; max-height: calc(100vh - 210px); }
+.tabla th[data-orden] { cursor: pointer; user-select: none; white-space: nowrap; }
+.tabla th[data-orden]:hover { color: var(--texto); }
+.tabla th[data-orden] i { display: inline-block; width: 8px; margin-left: 5px; }
+.tabla th.asc, .tabla th.desc { color: var(--texto); }
+.tabla th.asc i::after { content: "▲"; font-size: 8px; font-style: normal; }
+.tabla th.desc i::after { content: "▼"; font-size: 8px; font-style: normal; }
+.tabla-trenes td.recorrido { max-width: 320px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.celda-retraso { white-space: nowrap; }
+.barra-retraso { display: inline-block; vertical-align: middle; width: 44px; height: 4px; margin-left: 8px; border-radius: 4px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.barra-retraso i { display: block; height: 100%; background: rgba(255, 255, 255, .55); }
+.barra-retraso.grave i { background: var(--rojo); }
+.tabla tbody tr.cambio { animation: fila-cambio 1.6s ease-out; }
+@keyframes fila-cambio { 0% { background: rgba(255, 255, 255, .14); } 100% { background: transparent; } }
+.tabla tbody tr.marcada { background: rgba(255, 255, 255, .06); box-shadow: inset 3px 0 0 var(--texto); }
+.posicion-antigua { color: var(--rojo); font-size: 12px; }
+
+.filtro-nivel { display: inline-flex; align-items: center; gap: 7px; background: transparent; border: 1px solid transparent; border-radius: 999px; padding: 4px 11px; color: var(--suave); cursor: pointer; font-weight: 500; }
+.filtro-nivel:hover { color: var(--texto); background: rgba(255, 255, 255, .05); }
+.filtro-nivel.activo { color: var(--texto); border-color: var(--borde-fuerte); background: rgba(255, 255, 255, .06); }
+.filtro-nivel b { font-variant-numeric: tabular-nums; }
+.filtro-nivel i { width: 8px; height: 8px; border-radius: 50%; background: var(--suave); }
+.filtro-nivel.n-critica i { background: var(--rojo); }
+.filtro-nivel.n-aviso i { background: #d3d9e0; }
+.filtro-nivel.n-info i { background: #70757c; }
+.lista-trabajo { display: grid; gap: 6px; }
+.fila-trabajo { position: relative; display: grid; grid-template-columns: 4px 96px 1fr auto; gap: 14px; align-items: center; padding: 11px 14px 11px 0; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--superficie); overflow: hidden; }
+.fila-trabajo:hover { background: var(--superficie-2); }
+.fila-trabajo .nivel-marca { align-self: stretch; margin: -11px 0; background: #70757c; }
+.fila-trabajo.aviso .nivel-marca { background: #d3d9e0; }
+.fila-trabajo.critica .nivel-marca { background: var(--rojo); }
+.fila-trabajo.leida { opacity: .55; }
+.fila-hora b { display: block; font-family: var(--mono); font-size: 13px; font-weight: 600; }
+.fila-hora small { color: var(--tenue); font-size: 11px; }
+.fila-texto b { display: block; font-weight: 600; }
+.fila-texto p { margin: 2px 0; color: var(--suave); }
+.fila-texto small { color: var(--tenue); font-size: 11px; }
+.fila-acciones { display: flex; gap: 6px; align-items: center; }
+
+.tarjeta-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 7px; font-size: 11.5px; color: var(--tenue); }
+.tarjeta-meta b { color: var(--suave); font-weight: 600; }
+.leaflet-control-scale-line { background: rgba(16, 18, 21, .75); border-color: rgba(255, 255, 255, .45); color: var(--suave); font-size: 10.5px; backdrop-filter: blur(6px); }
+#mapa[data-tono="claro"] .leaflet-control-scale-line { background: rgba(255, 255, 255, .8); border-color: #4b5563; color: #374151; }
+.mapa-contenedor .leaflet-bottom.leaflet-right .leaflet-control-scale { margin-bottom: 4px; margin-right: 12px; }
+.tabla-trenes { font-size: 12.5px; }
+.tabla-trenes th, .tabla-trenes td { padding-left: 10px; padding-right: 10px; }
+.tabla-trenes td.recorrido { max-width: 260px; }
+.tabla-trenes td:nth-child(4) { max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabla-trenes td:nth-child(8) { max-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
+.tabla-trenes td:nth-child(9) { white-space: nowrap; }

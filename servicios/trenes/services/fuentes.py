@@ -8,7 +8,7 @@ from typing import Deque, Dict, Optional
 
 import httpx
 
-AGENTE = "TrenOps/0.1 (proyecto educativo)"
+AGENTE = "CCFE/0.1 (proyecto educativo)"
 HISTORIAL_LECTURAS = 40
 URLS = {
     "flota": "https://tiempo-real.largorecorrido.renfe.com/renfe-visor/flotaLD.json",
@@ -25,7 +25,7 @@ FICHEROS = {
     "avisos": "alerts.json",
 }
 
-log = logging.getLogger("trenops.fuentes")
+log = logging.getLogger("ccfe.fuentes")
 
 
 class EstadoFuente:

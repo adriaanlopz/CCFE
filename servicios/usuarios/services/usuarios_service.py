@@ -5,7 +5,12 @@ from usuarios.models.usuario import Operador, Supervisor, Usuario
 
 EQUIPO = (
     ("adrian", "Adrián", "mañana"),
+    ("carlos", "Carlos", "mañana"),
+    ("jorge", "Jorge", "tarde"),
+    ("david", "David", "tarde"),
+    ("eduardo", "Eduardo", "noche"),
 )
+DOMINIO = "ccfe.es"
 
 
 class UsuariosService:
@@ -16,13 +21,9 @@ class UsuariosService:
             self._cargar_demo()
 
     def _cargar_demo(self) -> None:
-        clave_supervisor = os.getenv("DEMO_PASSWORD_SUPERVISOR", "supervisor123")
-        clave_operador = os.getenv("DEMO_PASSWORD_OPERADOR", "operador123")
-        self.registrar("supervisor", "Lucía Supervisora", "supervisor@trenops.es", clave_supervisor)
-        self.registrar("operador", "Marcos Operador", "operador@trenops.es", clave_operador)
+        clave = os.getenv("DEMO_PASSWORD", "ccfe123")
         for usuario, nombre, turno in EQUIPO:
-            self.registrar("operador", f"{nombre} (operador)", f"{usuario}.operador@trenops.es", clave_operador, turno)
-            self.registrar("supervisor", f"{nombre} (supervisor)", f"{usuario}.supervisor@trenops.es", clave_supervisor, turno)
+            self.registrar("supervisor", nombre, f"{usuario}@{DOMINIO}", clave, turno)
 
     def registrar(self, tipo: str, nombre: str, email: str, password: str, turno: str = "mañana") -> Usuario:
         if self.buscar_por_email(email):

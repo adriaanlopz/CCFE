@@ -81,10 +81,11 @@ Así un AVE Madrid-Barcelona sin paradas no dibuja una recta que cruce media Esp
 
 | Paso | Qué hace |
 |---|---|
-| Lectura | Cada 10 s el panel pide la lista de trenes con su posición, la hora de esa posición, la velocidad y el rumbo |
-| Predicción | En cada fotograma calcula dónde debería estar ya el tren: avanza `velocidad × tiempo desde la posición` (como mucho 45 s), en línea recta o por su vía si es el tren elegido |
-| Corrección | Si la posición nueva no coincide con la predicha, el tren se desliza hasta ella en menos de un segundo en lugar de saltar |
-| Dibujo | Un único lienzo para todos los trenes; flechas para los que están en marcha y puntos para los parados |
+| Lectura | Cada 5 s el panel pide la lista de trenes con su posición, la hora de esa posición, la velocidad y el rumbo |
+| Encarrilado | Cada posición se coloca sobre la línea dibujada más cercana de su tipo (o sobre su propia línea de Cercanías) |
+| Predicción | En cada fotograma calcula dónde debería estar ya el tren: avanza `velocidad × tiempo desde la posición` (como mucho 45 s) a lo largo de esa línea |
+| Sin retrocesos | Si llega una posición por detrás de la que se está mostrando, el tren espera en lugar de dar marcha atrás; si llega por delante, acelera hasta alcanzarla |
+| Dibujo | Un único lienzo para todos los trenes. De lejos, siluetas que crecen con el zoom; de cerca, trenes a escala que se curvan siguiendo la vía, con sus coches y su estela |
 
 ## Estados del tren
 
@@ -164,8 +165,8 @@ Todas las rutas necesitan `Authorization: Bearer <token>` salvo el login, `/heal
 | red | `POST /resolver` | cualquiera | Nombres de varias estaciones y viajes de una vez (con el trazado de cada viaje de Cercanías) |
 | red | `POST /recargar` | supervisor | Vuelve a descargar los horarios |
 | trenes | `GET /trenes?categoria=&estado=&q=&retraso_min=` | cualquiera | Lista filtrada |
-| trenes | `GET /trenes/{id}` | cualquiera | Ficha con recorrido y trazado |
-| trenes | `GET /estadisticas`, `GET /fuentes`, `GET /avisos` | cualquiera | Indicadores, estado de las fuentes (con latencia e historial de lecturas) y avisos |
+| trenes | `GET /trenes/{id}` | cualquiera | Ficha con recorrido, trazado y la evolución de su retraso y de su velocidad |
+| trenes | `GET /estadisticas`, `GET /fuentes`, `GET /avisos` | cualquiera | Indicadores con su serie de la última hora, estado de las fuentes (con latencia e historial de lecturas) y avisos |
 | trenes | `GET /estaciones/{codigo}/paso` | cualquiera | Próximos trenes por una estación (la ficha que se abre al pulsarla en el mapa) |
 | trenes | `GET /publico` | público | Cifras y posiciones de los trenes para la portada, sin nombres ni recorridos |
 | trenes | `POST /actualizar` | supervisor | Fuerza una lectura |

@@ -11,7 +11,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN useradd --create-home --shell /usr/sbin/nologin trenops
+RUN useradd --create-home --shell /usr/sbin/nologin ccfe
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
@@ -20,9 +20,9 @@ COPY comun/ comun/
 COPY muestras/ muestras/
 COPY servicios/${SERVICIO}/ ${SERVICIO}/
 
-RUN mkdir -p /datos && chown -R trenops:trenops /app /datos && chmod -R u+rwX,go-w /app
+RUN mkdir -p /datos && chown -R ccfe:ccfe /app /datos && chmod -R u+rwX,go-w /app
 
-USER trenops
+USER ccfe
 
 EXPOSE 8000
 

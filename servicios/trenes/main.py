@@ -13,7 +13,7 @@ from trenes.services.clientes import ClientesTrenes
 from trenes.services.fuentes import LectorFuentes
 from trenes.services.trenes_service import TrenesService
 
-log = logging.getLogger("trenops.trenes")
+log = logging.getLogger("ccfe.trenes")
 app = crear_aplicacion("Trenes", "Posición, estado y retrasos de los trenes de Renfe en tiempo real (AV, LD, MD y Cercanías).")
 
 MODO = os.getenv("TRENES_FUENTES", "directo")

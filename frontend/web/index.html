@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TrenOps · Red ferroviaria en tiempo real</title>
+<title>CCFE · Centro de control ferroviario en España</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap">
@@ -17,10 +17,8 @@
     <div id="portada-mapa" class="portada-mapa"></div>
     <div class="portada-velo"></div>
     <header class="portada-barra">
-      <div class="marca"><span class="logo pequeno"><span data-icono="tren"></span></span><div><b>TrenOps</b><small>Red ferroviaria · ES</small></div></div>
+      <div class="marca"><span class="logo pequeno"><span data-icono="tren"></span></span><div><b>CCFE</b><small>Adrián · Carlos · Jorge · David · Eduardo</small></div></div>
       <nav>
-        <button type="button" class="enlace" data-ir="como-funciona">Cómo funciona</button>
-        <button type="button" class="enlace" data-ir="datos">Datos</button>
         <button type="button" class="boton primario" data-entrar>Entrar</button>
       </nav>
     </header>
@@ -35,55 +33,9 @@
       </div>
       <div class="portada-acciones">
         <button type="button" class="boton primario grande" data-entrar><span data-icono="mapa"></span>Entrar al centro de control</button>
-        <button type="button" class="boton grande" data-ir="como-funciona">Cómo funciona</button>
-      </div>
-    </div>
-    <button type="button" class="portada-bajar" data-ir="como-funciona" aria-label="Bajar"><span data-icono="abajo"></span></button>
-  </section>
-
-  <section id="como-funciona" class="portada-seccion">
-    <span class="antetitulo">Cómo funciona</span>
-    <h2>De los ficheros de Renfe a un tren moviéndose en tu pantalla</h2>
-    <div class="pasos">
-      <article class="paso"><span class="paso-numero">1</span><span data-icono="datos"></span><h3>Renfe publica</h3>
-        <p>Renfe ofrece en abierto la posición de sus trenes: el visor de Alta Velocidad, Larga y Media Distancia y el formato GTFS-RT de Cercanías. TrenOps lee cinco ficheros cada 15 segundos.</p></article>
-      <article class="paso"><span class="paso-numero">2</span><span data-icono="servidor"></span><h3>TrenOps los procesa</h3>
-        <p>Cuatro microservicios en Python unen las fuentes, ponen nombre a estaciones y líneas, deciden si cada tren va en marcha o está parado y lanzan alertas cuando algo va mal.</p></article>
-      <article class="paso"><span class="paso-numero">3</span><span data-icono="mapa"></span><h3>Tú lo ves en el mapa</h3>
-        <p>El panel dibuja cada tren con su color y su estela y lo hace avanzar entre lecturas con su velocidad real. Puedes seguir uno, filtrar por tipo o ver su recorrido.</p></article>
-    </div>
-    <div class="funciones">
-      <article><span data-icono="seguir"></span><h3>Seguir un tren</h3><p>La cámara acompaña al tren elegido y el resto se atenúa.</p></article>
-      <article><span data-icono="aviso"></span><h3>Alertas automáticas</h3><p>Retrasos de 30 y 60 minutos, trenes parados en vía y fuentes caídas.</p></article>
-      <article><span data-icono="capas"></span><h3>Cuatro mapas</h3><p>Oscuro, claro, mapa del IGN y satélite, con la red dibujada como un plano de metro.</p></article>
-      <article><span data-icono="pulso"></span><h3>Fuentes vigiladas</h3><p>Cada lectura de Renfe queda registrada con su tiempo de respuesta.</p></article>
-    </div>
-  </section>
-
-  <section id="datos" class="portada-seccion">
-    <span class="antetitulo">Datos y tecnología</span>
-    <h2>Datos reales y abiertos, sin inventar nada</h2>
-    <div class="dos-bloques">
-      <div class="bloque">
-        <h3>De dónde salen los datos</h3>
-        <ul class="lista-datos">
-          <li><b>Visor de Larga Distancia de Renfe</b><span>AVE, Avlo, Alvia, Avant, Intercity, MD y regionales: posición, retraso y paradas</span></li>
-          <li><b>GTFS-RT de Renfe Cercanías</b><span>Posición, vía y retraso de cada Cercanías y avisos oficiales</span></li>
-          <li><b>Horarios GTFS de Renfe</b><span>1.505 estaciones, líneas con su color oficial y trazados</span></li>
-          <li><b>Mapas</b><span>Esri, Instituto Geográfico Nacional, OpenStreetMap y OpenRailwayMap</span></li>
-        </ul>
-        <p class="tenue">Datos de Renfe con licencia CC BY 4.0. Proyecto educativo sin ánimo de lucro.</p>
-      </div>
-      <div class="bloque">
-        <h3>Con qué está hecho</h3>
-        <div class="tecnologias"><span>Python 3.12</span><span>FastAPI</span><span>Microservicios</span><span>JWT</span><span>Docker Compose</span><span>nginx</span><span>Leaflet</span><span>Canvas</span><span>pytest</span><span>GitHub Actions</span></div>
-        <div class="arquitectura-mini">
-          <span>Navegador</span><i></i><span>nginx</span><i></i><span class="grupo">usuarios · red · trenes · alertas</span><i></i><span>Renfe</span>
-        </div>
       </div>
     </div>
   </section>
-  <footer class="portada-pie"><span>TrenOps · 2026</span><span>Datos: Renfe (CC BY 4.0)</span></footer>
 </div>
 
 <div id="acceso" class="modal-acceso" hidden>
@@ -91,9 +43,9 @@
     <button type="button" class="boton-icono cerrar-modal" id="cerrar-acceso" aria-label="Cerrar"><span data-icono="cerrar"></span></button>
     <div class="logo pequeno"><span data-icono="tren"></span></div>
     <h2>Entrar al centro de control</h2>
-    <p class="tenue">Usa tu cuenta de operador o de supervisor.</p>
+    <p class="tenue">Entra con tu cuenta del equipo.</p>
     <label for="email">Usuario</label>
-    <input id="email" type="email" autocomplete="username" placeholder="adrian.operador@trenops.es" required>
+    <input id="email" type="email" autocomplete="username" placeholder="adrian@ccfe.es" required>
     <label for="password">Contraseña</label>
     <input id="password" type="password" autocomplete="current-password" required>
     <button type="submit" class="boton primario ancho">Entrar</button>
@@ -107,16 +59,16 @@
 
 <div id="aplicacion" class="aplicacion" hidden>
   <header class="cabecera">
-    <div class="marca"><span class="logo pequeno"><span data-icono="tren"></span></span><div><b>TrenOps</b><small>Red ferroviaria · ES</small></div></div>
+    <div class="marca"><span class="logo pequeno"><span data-icono="tren"></span></span><div><b>CCFE</b></div></div>
     <div id="indicadores" class="indicadores"></div>
     <div class="en-directo" id="en-directo" title="Estado de los datos de Renfe">
       <span id="punto-vivo" class="punto-vivo"></span>
-      <div><b id="reloj-hora">--:--:--</b><small id="reloj-estado">conectando...</small></div>
+      <div><b><span id="reloj-hora">--:--:--</span><em id="reloj-fecha"></em></b><small id="reloj-estado">conectando...</small></div>
     </div>
     <button id="boton-alertas" class="boton-icono campana" title="Alertas" aria-label="Alertas"><span data-icono="campana"></span><span id="contador-alertas" class="contador" hidden></span></button>
     <div class="usuario">
       <span class="avatar" id="usuario-avatar">A</span>
-      <div><b id="usuario-nombre"></b><small id="usuario-rol"></small></div>
+      <div><b id="usuario-nombre"></b></div>
       <button id="salir" class="boton-icono" title="Salir" aria-label="Salir"><span data-icono="salir"></span></button>
     </div>
     <div class="progreso-ciclo"><i id="progreso-ciclo"></i></div>
@@ -125,8 +77,7 @@
     <a href="#mapa" data-vista="mapa"><span data-icono="mapa"></span><span>Mapa</span></a>
     <a href="#trenes" data-vista="trenes"><span data-icono="lista"></span><span>Trenes</span><b class="insignia" id="insignia-trenes"></b></a>
     <a href="#alertas" data-vista="alertas"><span data-icono="aviso"></span><span>Alertas</span><b class="insignia alerta-insignia" id="insignia-alertas" hidden></b></a>
-    <a href="#fuentes" data-vista="fuentes"><span data-icono="datos"></span><span>Fuentes</span><i class="estado-fuentes" id="estado-fuentes"></i></a>
-    <div class="nav-pie"><span id="nav-modo" class="modo">directo</span><small>Datos de Renfe<br>CC BY 4.0</small></div>
+    <div class="nav-pie"><span id="nav-modo" class="modo">directo</span></div>
   </nav>
   <main id="vista" class="vista"></main>
   <aside id="panel-alertas" class="panel-lateral" hidden>

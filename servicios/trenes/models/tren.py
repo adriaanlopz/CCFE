@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 from collections import deque
 from datetime import datetime
 from enum import Enum
-from typing import Deque, List, Optional
+from typing import Deque, List, Optional, Tuple
 
 from comun.geo import distancia_m, rumbo
 from trenes.models.producto import Categoria, producto
@@ -15,6 +15,9 @@ METROS_CERCA_ESTACION = 600
 VELOCIDAD_MAXIMA_KMH = 350
 SEGUNDOS_MINIMOS_VELOCIDAD = 15
 SEGUNDOS_MAXIMOS_VELOCIDAD = 600
+PUNTOS_SERIE = 120
+SALTO_RETRASO_MIN = 20
+TOLERANCIA_CONFIRMACION_MIN = 5
 MINUTOS_PUNTUAL = 5
 
 
@@ -50,6 +53,38 @@ class Tren(ABC):
         self.material: List[str] = []
         self.accesible: Optional[bool] = None
         self.visto_en: Optional[datetime] = None
+        self.serie_retraso: Deque[Tuple[datetime, int]] = deque(maxlen=PUNTOS_SERIE)
+        self.retraso_pendiente: Optional[int] = None
+
+    def actualizar_retraso(self, nuevo: Optional[int]) -> None:
+        if nuevo is None or self.retraso_min is None or abs(nuevo - self.retraso_min) < SALTO_RETRASO_MIN:
+            self.retraso_min = nuevo if nuevo is not None else self.retraso_min
+            self.retraso_pendiente = None
+            return
+        if self.retraso_pendiente is not None and abs(nuevo - self.retraso_pendiente) <= TOLERANCIA_CONFIRMACION_MIN:
+            self.retraso_min = nuevo
+            self.retraso_pendiente = None
+        else:
+            self.retraso_pendiente = nuevo
+
+    def anotar_retraso(self, momento: datetime) -> None:
+        if self.retraso_min is None:
+            return
+        if self.serie_retraso and self.serie_retraso[-1][0] >= momento:
+            return
+        self.serie_retraso.append((momento, self.retraso_min))
+
+    def serie_velocidad(self) -> List[Tuple[datetime, float]]:
+        puntos = list(self.historial)
+        serie = []
+        for anterior, actual in zip(puntos, puntos[1:]):
+            segundos = (actual.momento - anterior.momento).total_seconds()
+            if segundos < SEGUNDOS_MINIMOS_VELOCIDAD:
+                continue
+            velocidad = actual.distancia_a(anterior) / segundos * 3.6
+            if velocidad <= VELOCIDAD_MAXIMA_KMH:
+                serie.append((actual.momento, round(velocidad)))
+        return serie
 
     @property
     @abstractmethod

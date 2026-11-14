@@ -12,7 +12,7 @@ from comun.seguridad import UsuarioToken, solo_supervisor, usuario_actual
 from red.services.cargador_gtfs import URL_GTFS_CERCANIAS, URL_GTFS_LD, descargar
 from red.services.red_service import RedService
 
-log = logging.getLogger("trenops.red")
+log = logging.getLogger("ccfe.red")
 app = crear_aplicacion("Red", "Estaciones y líneas de la red ferroviaria a partir de los horarios oficiales (GTFS) de Renfe.")
 
 servicio = RedService()

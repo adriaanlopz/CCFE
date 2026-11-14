@@ -2,11 +2,11 @@
 
 Todos los trenes de Renfe sobre el mapa de España, en tiempo real.
 
-![Portada de TrenOps](docs/capturas/portada.png)
+![Portada de CCFE](docs/capturas/portada.png)
 
-| Mapa | Mapa claro | Fuentes |
+| Mapa | Trenes | Alertas |
 |---|---|---|
-| ![Mapa](docs/capturas/mapa.png) | ![Mapa claro](docs/capturas/mapa-claro.png) | ![Fuentes](docs/capturas/fuentes.png) |
+| ![Mapa](docs/capturas/mapa.png) | ![Trenes](docs/capturas/trenes.png) | ![Alertas](docs/capturas/alertas.png) |
 
 ## Qué hace
 
@@ -23,7 +23,7 @@ cd CCFE
 docker compose up -d --build
 ```
 
-Abre http://localhost:8090 y entra con `adrian.supervisor@trenops.es` / `supervisor123`.
+Abre http://localhost:8090 y entra con el acceso rápido de cualquier miembro (`adrian@ccfe.es` / `ccfe123`).
 
 Sin internet o de madrugada: `TRENES_FUENTES=grabado docker compose up -d`.
 

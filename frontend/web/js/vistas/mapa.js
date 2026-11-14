@@ -64,14 +64,6 @@ function panelCapas() {
     ${interruptor("atenuar", "Resaltar el tren elegido", "Atenúa el resto al seleccionar uno")}`;
 }
 
-function leyenda() {
-  const lineas = estado.capas.red ? `
-    <div class="leyenda-grupo">${["av", "ld", "md"].map((c) => `<span><i class="linea-muestra" style="background:${COLORES[c]}"></i>${CATEGORIAS[c]}</span>`).join("")}
-      <span><i class="linea-muestra cercanias"></i>Cercanías (por línea)</span></div>` : "";
-  return `${lineas}<div class="leyenda-grupo">${Object.entries(ESTADOS).map(([c, t]) => `<span><i class="simbolo">${SIMBOLOS[c]}</i>${t}</span>`).join("")}
-    <span><i class="punto-retraso"></i>Retraso de 15 min o más</span></div>`;
-}
-
 export function montar(destino) {
   destino.classList.add("sin-margen");
   destino.innerHTML = `
@@ -99,7 +91,6 @@ export function montar(destino) {
         <button type="button" class="herramienta" id="mapa-espana" title="Ver toda España">${icono("ajustar")}</button>
       </div>
       <section class="panel-capas" id="panel-capas" hidden>${panelCapas()}</section>
-      <div class="leyenda" id="mapa-leyenda">${leyenda()}</div>
       <div class="tarjeta-flotante" id="mapa-tarjeta" hidden></div>
       <div class="barra-seguir" id="barra-seguir" hidden></div>
       <div class="pie-mapa" id="mapa-estado"></div>
@@ -150,14 +141,13 @@ function aplicarCapas() {
   red.mostrar(c.red, tono);
   vias.mostrar(c.vias);
   estaciones.mostrar(c.estaciones, tono);
-  $("mapa-leyenda").innerHTML = leyenda();
 }
 
 function conectarControles(destino) {
   const panel = $("panel-mapa");
   L.DomEvent.disableClickPropagation(panel);
   L.DomEvent.disableScrollPropagation(panel);
-  [$("panel-capas"), destino.querySelector(".herramientas-mapa"), $("barra-seguir"), $("mapa-leyenda")].forEach((n) => {
+  [$("panel-capas"), destino.querySelector(".herramientas-mapa"), $("barra-seguir")].forEach((n) => {
     L.DomEvent.disableClickPropagation(n);
     L.DomEvent.disableScrollPropagation(n);
   });
@@ -301,7 +291,8 @@ function mostrarTarjeta(tren, punto) {
     <div class="tarjeta-datos">
       <span>${chipEstado(tren.estado)}</span><span>${textoRetraso(tren.retraso_min)}</span><span>${velocidadTexto(tren)}</span>
     </div>
-    ${tren.estacion_siguiente ? `<div class="tarjeta-pie">Próxima: <b>${esc(tren.estacion_siguiente)}</b>${tren.hora_llegada_siguiente ? ` · ${hora(tren.hora_llegada_siguiente)}` : ""}${tren.via ? ` · vía ${esc(tren.via)}` : ""}</div>` : ""}`;
+    ${tren.estacion_siguiente ? `<div class="tarjeta-pie">Próxima: <b>${esc(tren.estacion_siguiente)}</b>${tren.hora_llegada_siguiente ? ` · ${hora(tren.hora_llegada_siguiente)}` : ""}${tren.via ? ` · vía ${esc(tren.via)}` : ""}</div>` : ""}
+    <div class="tarjeta-meta">${tren.material?.length ? `<span>Material <b>${esc(tren.material.join(" + "))}</b></span>` : ""}<span>Posición <b>${hace(tren.actualizado)}</b></span><span class="tenue">Pulsa para abrir la ficha</span></div>`;
   tarjeta.hidden = false;
   const ancho = tarjeta.offsetWidth, alto = tarjeta.offsetHeight;
   const contenedor = $("mapa-contenedor").getBoundingClientRect();

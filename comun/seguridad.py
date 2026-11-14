@@ -9,7 +9,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel
 
-CLAVE_JWT = os.getenv("JWT_SECRET", "trenops-clave-solo-para-desarrollo")
+CLAVE_JWT = os.getenv("JWT_SECRET", "ccfe-clave-solo-para-desarrollo-local")
 ALGORITMO_JWT = "HS256"
 MINUTOS_VALIDEZ = int(os.getenv("JWT_MINUTOS", "60"))
 ITERACIONES_HASH = 200_000

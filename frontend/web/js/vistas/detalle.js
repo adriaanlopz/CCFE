@@ -1,12 +1,37 @@
 import { api } from "../api.js";
 import { acciones, estado } from "../estado.js";
-import { chipCategoria, chipEstado, chipLinea, esc, hace, hora, icono, textoRetraso, velocidadTexto } from "../util.js";
+import { chipCategoria, chipEstado, chipLinea, esc, graficaSerie, hace, hora, icono, textoRetraso, velocidadTexto } from "../util.js";
 import * as mapa from "./mapa.js";
 
 const $ = (id) => document.getElementById(id);
 
 function dato(titulo, valor, extra = "") {
   return `<div class="dato"><small>${titulo}</small><b>${valor}</b>${extra ? `<em>${extra}</em>` : ""}</div>`;
+}
+
+const RUMBOS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
+
+function cardinal(grados) {
+  return grados === null || grados === undefined ? "-" : RUMBOS[Math.round(grados / 45) % 8];
+}
+
+function minutosHasta(horaTexto) {
+  if (!horaTexto) return null;
+  const [h, m] = horaTexto.split(":").map(Number);
+  const ahora = new Date();
+  const objetivo = new Date(ahora);
+  objetivo.setHours(h, m, 0, 0);
+  let minutos = Math.round((objetivo - ahora) / 60000);
+  if (minutos < -720) minutos += 1440;
+  if (minutos > 720) minutos -= 1440;
+  return minutos;
+}
+
+function cuentaAtras(minutos) {
+  if (minutos === null) return "";
+  if (minutos <= 0) return "llegando";
+  if (minutos < 60) return `en ${minutos} min`;
+  return `en ${Math.floor(minutos / 60)} h ${minutos % 60} min`;
 }
 
 function progreso(detalle) {
@@ -30,8 +55,10 @@ function paradas(detalle) {
   const siguiente = detalle.recorrido.findIndex((p) => !p.pasada);
   return `<ol class="linea-tiempo" style="--c:#e9edf1">${detalle.recorrido.map((p, i) => {
     const retrasada = p.estimada && p.estimada !== (p.llegada || p.salida);
+    const proxima = siguiente >= 0 && i >= siguiente && i < siguiente + 3;
+    const cuenta = proxima ? cuentaAtras(minutosHasta(p.estimada || p.llegada || p.salida)) : "";
     return `<li class="${p.pasada ? "pasada" : i === siguiente ? "siguiente" : ""}">
-      <span class="nombre">${esc(p.nombre || p.codigo)}</span>
+      <span class="nombre">${esc(p.nombre || p.codigo)}${cuenta ? `<small class="cuenta">${cuenta}</small>` : ""}</span>
       <span class="horas"><span class="programada ${retrasada ? "tachada" : ""}">${esc(p.llegada || p.salida || "")}</span>${retrasada ? `<span class="estimada">${esc(p.estimada)}</span>` : ""}</span>
     </li>`;
   }).join("")}</ol>`;
@@ -54,11 +81,13 @@ function pintar(detalle) {
         ${dato("Velocidad", velocidadTexto(detalle), "estimada por GPS")}
         ${dato("Parado", detalle.estado === "en_marcha" ? "-" : `${Math.round(detalle.segundos_parado / 60)} min`)}
         ${dato("Anterior", esc(detalle.estacion_anterior || "-"))}
-        ${dato("Siguiente", esc(detalle.estacion_siguiente || "-"), detalle.hora_llegada_siguiente ? `llegada ${hora(detalle.hora_llegada_siguiente)}` : detalle.via ? `vía ${esc(detalle.via)}` : "")}
+        ${dato("Siguiente", esc(detalle.estacion_siguiente || "-"), detalle.hora_llegada_siguiente ? `${hora(detalle.hora_llegada_siguiente)} · ${cuentaAtras(minutosHasta(hora(detalle.hora_llegada_siguiente)))}` : detalle.via ? `vía ${esc(detalle.via)}` : "")}
         ${dato("Material", esc(detalle.material?.join(" + ") || "-"), detalle.material?.length > 1 ? "doble composición" : "")}
       </div>
-      <p class="tenue pie-detalle">${icono("reloj")}Posición GPS ${hace(detalle.actualizado)}</p>
+      <p class="tenue pie-detalle">${icono("reloj")}Posición GPS ${hace(detalle.actualizado)} · ${detalle.lat?.toFixed(4)}, ${detalle.lon?.toFixed(4)} · rumbo ${cardinal(detalle.rumbo)}${detalle.via ? ` · vía ${esc(detalle.via)}` : ""}</p>
     </div>
+    <div class="seccion"><h4>Evolución del retraso</h4>${graficaSerie(detalle.serie_retraso, "min")}</div>
+    <div class="seccion"><h4>Velocidad medida por GPS</h4>${graficaSerie(detalle.serie_velocidad, "km/h")}</div>
     <div class="seccion"><h4>Recorrido</h4>${paradas(detalle)}</div>`;
   $("det-centrar").onclick = () => irAlMapa(() => mapa.centrarEn(detalle.lat, detalle.lon, 12));
   $("det-seguir").onclick = () => irAlMapa(() => mapa.seguir(!estado.seguir));
