@@ -90,7 +90,18 @@ python -m venv .venv
 
 Deben salir 56 pruebas en verde. No necesitan internet ni Docker.
 
-## 8. Parar
+## 8. Usar la API desde Python
+
+`scripts/cliente_api.py` usa la API solo por HTTP, con `requests`: entra como supervisor, lista los trenes, crea una incidencia, asigna una vía, provoca el conflicto (409), la asigna igualmente y lo borra todo al final. Comprueba cada código de estado y para si alguno no es el esperado.
+
+```bash
+.venv/Scripts/pip install -r requirements-dev.txt
+.venv/Scripts/python scripts/cliente_api.py
+```
+
+Para usarlo contra la web de otro ordenador de la misma red, cambia la dirección: en PowerShell, `$env:CCFE_URL="http://192.168.1.34:8090/api"` (la IP del equipo que tiene Docker en marcha). La cuenta se cambia con `CCFE_EMAIL` y `CCFE_PASSWORD`.
+
+## 9. Parar
 
 ```bash
 docker compose down
@@ -98,7 +109,7 @@ docker compose down
 
 Los horarios descargados se guardan en el volumen `datos_red`, así que el siguiente arranque es más rápido. Para borrarlos también: `docker compose down -v`.
 
-## 9. Problemas habituales
+## 10. Problemas habituales
 
 | Problema | Solución |
 |---|---|
