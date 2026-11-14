@@ -1,6 +1,6 @@
 import { api } from "../api.js";
 import { acciones, estado } from "../estado.js";
-import { chipCategoria, chipEstado, chipLinea, colorTren, esc, hace, hora, icono, textoRetraso, velocidadTexto } from "../util.js";
+import { chipCategoria, chipEstado, chipLinea, esc, hace, hora, icono, textoRetraso, velocidadTexto } from "../util.js";
 import * as mapa from "./mapa.js";
 
 const $ = (id) => document.getElementById(id);
@@ -17,7 +17,7 @@ function progreso(detalle) {
   return `<div class="progreso-viaje">
     <div class="progreso-extremos"><span>${esc(paradas[0].nombre)}<small>${esc(paradas[0].salida || paradas[0].llegada || "")}</small></span>
       <span>${esc(paradas[paradas.length - 1].nombre)}<small>${esc(paradas[paradas.length - 1].estimada || paradas[paradas.length - 1].llegada || "")}</small></span></div>
-    <div class="progreso-barra" style="--c:${colorTren(detalle)}"><i style="width:${porcentaje}%"></i></div>
+    <div class="progreso-barra" style="--c:#e9edf1"><i style="width:${porcentaje}%"></i></div>
     <small class="tenue">${pasadas} de ${paradas.length} paradas hechas</small></div>`;
 }
 
@@ -28,7 +28,7 @@ function paradas(detalle) {
       : '<p class="tenue">Renfe no ha publicado el recorrido de este tren.</p>';
   }
   const siguiente = detalle.recorrido.findIndex((p) => !p.pasada);
-  return `<ol class="linea-tiempo" style="--c:${colorTren(detalle)}">${detalle.recorrido.map((p, i) => {
+  return `<ol class="linea-tiempo" style="--c:#e9edf1">${detalle.recorrido.map((p, i) => {
     const retrasada = p.estimada && p.estimada !== (p.llegada || p.salida);
     return `<li class="${p.pasada ? "pasada" : i === siguiente ? "siguiente" : ""}">
       <span class="nombre">${esc(p.nombre || p.codigo)}</span>

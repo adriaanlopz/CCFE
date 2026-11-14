@@ -56,9 +56,11 @@ export function montarPortada(alEntrar) {
   crearPanes(mapa);
   encuadrar();
   new Fondo(mapa, () => {}).poner("oscuro");
-  new RedLineas(mapa).mostrar(true, "oscuro");
+  const red = new RedLineas(mapa);
+  red.mostrar(true, "oscuro");
   capa = new CapaTrenes(mapa, caja, {
-    alPulsar: () => alEntrar(), alPasar: () => {}, tono: () => "oscuro", atenuar: () => false, nombres: () => false,
+    alPulsar: () => alEntrar(), alPasar: () => {}, tono: () => "oscuro", atenuar: () => false, nombres: () => false, escala: 1.7,
+    indice: () => red.indice,
   });
   leer();
   temporizador = setInterval(leer, INTERVALO_MS);

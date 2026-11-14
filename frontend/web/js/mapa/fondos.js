@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { CATEGORIAS, COLORES, esc } from "../util.js";
+import { IndiceLineas } from "./trenes.js";
 
 const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services";
 const ATRIBUCION_ESRI = 'Mapa &copy; <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a>';
@@ -122,6 +123,10 @@ export class RedLineas {
     this.mapa.on("zoomend", () => this.estilo());
   }
 
+  get indice() {
+    return this.grupo && this.mapa.hasLayer(this.grupo) ? this.indiceLineas : null;
+  }
+
   async mostrar(visible, tono) {
     this.tono = tono;
     if (!visible) {
@@ -144,6 +149,7 @@ export class RedLineas {
         capas.push(borde, trazo);
       }
       this.grupo = L.layerGroup(capas);
+      this.indiceLineas = new IndiceLineas(datos.lineas);
     }
     this.grupo.addTo(this.mapa);
     this.estilo();

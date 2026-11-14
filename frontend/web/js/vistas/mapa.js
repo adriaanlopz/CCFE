@@ -125,6 +125,7 @@ export function montar(destino) {
     tono: () => fondo.tono,
     atenuar: () => estado.capas.atenuar,
     nombres: () => estado.capas.nombres,
+    indice: () => red?.indice || null,
   });
   capaTrenes.alFotograma = seguirFotograma;
   fondo.poner(estado.capas.base);
@@ -392,8 +393,8 @@ export function mostrarRecorrido(detalle) {
   capaRecorrido.clearLayers();
   const coordenadas = detalle.trazado?.length > 1 ? detalle.trazado : geometriaForma(detalle.forma);
   const trazado = capaTrenes.ponerTrazado(detalle.id, coordenadas);
-  const color = colorTren(detalle);
   const claro = fondo.tono === "claro";
+  const color = claro ? "#141920" : "#f4f6f8";
   if (trazado) {
     const { antes, despues } = trazado.partir(detalle.lat, detalle.lon);
     L.polyline(trazado.puntos, { color: claro ? "#ffffff" : "#05070a", weight: 9, opacity: 0.85, interactive: false }).addTo(capaRecorrido);
