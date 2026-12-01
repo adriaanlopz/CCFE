@@ -3,7 +3,7 @@ x-servicio: &servicio
   environment: &entorno
     TZ: Europe/Madrid
     JWT_SECRET: ${JWT_SECRET:-ccfe-clave-solo-para-desarrollo-local}
-    CORS_ORIGINS: "http://localhost:8090"
+    CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8090}
     USUARIOS_URL: "http://usuarios:8000"
     RED_URL: "http://red:8000"
     TRENES_URL: "http://trenes:8000"
@@ -11,13 +11,16 @@ x-servicio: &servicio
     INCIDENCIAS_URL: "http://incidencias:8000"
     ASIGNACIONES_URL: "http://asignaciones:8000"
 
+# Los puertos se publican solo en 127.0.0.1: en tu PC funcionan igual (localhost),
+# pero en el servidor no quedan abiertos a internet. Docker se salta el cortafuegos
+# UFW, así que esta es la forma segura de cerrarlos.
 services:
   usuarios:
     <<: *servicio
     build: { context: ., args: { SERVICIO: usuarios } }
     image: ccfe-usuarios:0.1.0
-    environment: { <<: *entorno, ROOT_PATH: /api/usuarios }
-    ports: ["8091:8000"]
+    environment: { <<: *entorno, ROOT_PATH: /api/usuarios, DEMO_PASSWORD: "${DEMO_PASSWORD:-ccfe123}" }
+    ports: ["127.0.0.1:8091:8000"]
 
   red:
     <<: *servicio
@@ -25,7 +28,7 @@ services:
     image: ccfe-red:0.1.0
     environment: { <<: *entorno, ROOT_PATH: /api/red, RED_CACHE: /datos }
     volumes: ["datos_red:/datos"]
-    ports: ["8092:8000"]
+    ports: ["127.0.0.1:8092:8000"]
 
   trenes:
     <<: *servicio
@@ -37,33 +40,33 @@ services:
       TRENES_FUENTES: ${TRENES_FUENTES:-directo}
       TRENES_CARPETA_GRABADA: /app/muestras/ultima
       TRENES_INTERVALO: ${TRENES_INTERVALO:-15}
-    ports: ["8093:8000"]
+    ports: ["127.0.0.1:8093:8000"]
 
   alertas:
     <<: *servicio
     build: { context: ., args: { SERVICIO: alertas } }
     image: ccfe-alertas:0.1.0
     environment: { <<: *entorno, ROOT_PATH: /api/alertas }
-    ports: ["8094:8000"]
+    ports: ["127.0.0.1:8094:8000"]
 
   incidencias:
     <<: *servicio
     build: { context: ., args: { SERVICIO: incidencias } }
     image: ccfe-incidencias:0.1.0
     environment: { <<: *entorno, ROOT_PATH: /api/incidencias }
-    ports: ["8095:8000"]
+    ports: ["127.0.0.1:8095:8000"]
 
   asignaciones:
     <<: *servicio
     build: { context: ., args: { SERVICIO: asignaciones } }
     image: ccfe-asignaciones:0.1.0
     environment: { <<: *entorno, ROOT_PATH: /api/asignaciones }
-    ports: ["8096:8000"]
+    ports: ["127.0.0.1:8096:8000"]
 
   panel:
     build: { context: ., dockerfile: frontend/Dockerfile }
     image: ccfe-panel:0.1.0
-    ports: ["8090:80"]
+    ports: ["127.0.0.1:8090:80"]
     volumes:
       - ./frontend/web:/usr/share/nginx/html:ro
     restart: unless-stopped
@@ -75,5 +78,27 @@ services:
       incidencias: { condition: service_healthy }
       asignaciones: { condition: service_healthy }
 
+  # Solo en el servidor: docker compose --profile produccion up -d --build
+  # Caddy pide y renueva solo el certificado HTTPS (Let's Encrypt) para DOMINIO
+  # y reenvía todo al panel. En local no arranca porque está en un perfil.
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["produccion"]
+    restart: unless-stopped
+    environment:
+      DOMINIO: ${DOMINIO:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_datos:/data
+      - caddy_config:/config
+    depends_on:
+      panel: { condition: service_healthy }
+
 volumes:
   datos_red:
+  caddy_datos:
+  caddy_config:

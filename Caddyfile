@@ -1,0 +1,7 @@
+# Proxy HTTPS de CCFE en producción.
+# Caddy obtiene el certificado de Let's Encrypt para {$DOMINIO}, lo renueva solo
+# y redirige automáticamente http:// a https://.
+{$DOMINIO} {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy panel:80
+}

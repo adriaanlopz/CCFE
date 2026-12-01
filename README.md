@@ -36,6 +36,8 @@ Abre http://localhost:8090 y entra con una cuenta personal: `<nombre>.<perfil>@c
 
 Sin internet o de madrugada: `TRENES_FUENTES=grabado docker compose up -d`.
 
+Para publicarlo en internet con HTTPS (DigitalOcean), sigue la [guía de despliegue](docs/despliegue.md).
+
 ## Arquitectura
 
 ```mermaid
