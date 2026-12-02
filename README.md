@@ -36,7 +36,9 @@ Abre http://localhost:8090 y entra con una cuenta personal: `<nombre>.<perfil>@c
 
 Sin internet o de madrugada: `TRENES_FUENTES=grabado docker compose up -d`.
 
-Para publicarlo en internet con HTTPS (DigitalOcean), sigue la [guía de despliegue](docs/despliegue.md).
+Para publicarlo en internet con HTTPS (DigitalOcean) seguimos estos pasos [guía de despliegue](docs/despliegue.md).
+
+Se puede acceder a él a través de https://ccfe-tren.duckdns.org/
 
 ## Arquitectura
 
