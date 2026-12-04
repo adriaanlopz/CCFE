@@ -34,6 +34,8 @@ Abre http://localhost:8090 y entra con una cuenta personal: `<nombre>.<perfil>@c
 | `mantenimiento` | Atender incidencias (editar, marcar en curso y resolver); no las registra ni asigna vías |
 | `consulta` | Solo lectura: mapa, trenes, alertas e incidencias |
 
+También puedes pulsar **Entrar como invitado** para entrar sin credenciales con el perfil `consulta` (solo lectura). Se desactiva con `INVITADO=0` en el `.env`.
+
 Sin internet o de madrugada: `TRENES_FUENTES=grabado docker compose up -d`.
 
 Para publicarlo en internet con HTTPS (DigitalOcean) seguimos estos pasos [guía de despliegue](docs/despliegue.md).

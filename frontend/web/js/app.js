@@ -1,4 +1,4 @@
-import { api, cerrarSesion, entrar, onCaducada, sesion } from "./api.js";
+import { api, cerrarSesion, entrar, entrarComoInvitado, onCaducada, sesion } from "./api.js";
 import { acciones, estado } from "./estado.js";
 import { desmontarPortada, montarPortada } from "./portada.js";
 import { animarNumero, avisar, esc, hace, miniGrafica, pintarIconos } from "./util.js";
@@ -56,6 +56,18 @@ function prepararAcceso() {
       iniciar(await entrar($("email").value.trim(), $("password").value));
     } catch (error) {
       $("mensaje-acceso").textContent = error.message;
+    }
+  };
+  $("entrar-invitado").onclick = async () => {
+    const boton = $("entrar-invitado");
+    $("mensaje-acceso").textContent = "";
+    boton.disabled = true;
+    try {
+      iniciar(await entrarComoInvitado());
+    } catch (error) {
+      $("mensaje-acceso").textContent = error.message;
+    } finally {
+      boton.disabled = false;
     }
   };
 }

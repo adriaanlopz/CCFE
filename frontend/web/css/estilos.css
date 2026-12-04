@@ -71,6 +71,10 @@ input::placeholder { color: var(--tenue); }
 .acceso-caja label { display: block; margin: 14px 0 6px; color: var(--suave); font-size: 12.5px; font-weight: 500; }
 .acceso-caja input { width: 100%; padding: 10px 12px; }
 .acceso-caja .error { min-height: 18px; margin-top: 10px; }
+.acceso-separador { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; color: var(--tenue); font-size: 12px; }
+.acceso-separador::before, .acceso-separador::after { content: ""; flex: 1; border-top: 1px solid var(--borde); }
+.acceso-caja .boton.invitado { margin-top: 12px; }
+.acceso-caja .acceso-nota { margin: 8px 0 0; text-align: center; }
 .acceso-rapido { margin-top: 14px; border-top: 1px solid var(--borde); padding-top: 14px; }
 #usuarios-rapidos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 #usuarios-rapidos .boton { font-size: 12.5px; padding: 6px 11px; }

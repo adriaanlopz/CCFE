@@ -43,13 +43,20 @@ export async function api(ruta, opciones = {}) {
   return datos;
 }
 
-export async function entrar(email, password) {
-  const datos = await api("/usuarios/auth/login", { method: "POST", body: { email, password } });
+function abrirSesion(datos) {
   token = datos.access_token;
   guardar("token", token);
   guardar("nombre", datos.nombre);
   guardar("rol", datos.rol);
   return sesion();
+}
+
+export async function entrar(email, password) {
+  return abrirSesion(await api("/usuarios/auth/login", { method: "POST", body: { email, password } }));
+}
+
+export async function entrarComoInvitado() {
+  return abrirSesion(await api("/usuarios/auth/invitado", { method: "POST" }));
 }
 
 export function cerrarSesion() {

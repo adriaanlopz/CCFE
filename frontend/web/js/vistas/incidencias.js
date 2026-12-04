@@ -160,7 +160,7 @@ export async function actualizar() {
         <span class="separador"></span>
         <span>${activas.reduce((suma, i) => suma + afectadosDe(i.id).length, 0)} trenes afectados ahora</span>`;
       const visibles = todas.filter((i) => vista === "todas" || (vista === "activas" ? i.activa : !i.activa));
-      lista.innerHTML = visibles.map(filaIncidencia).join("") || `<p class="vacio">${vista === "activas" ? "No hay incidencias activas. Pulsa «Nueva incidencia» para registrar una." : "Nada por aquí."}</p>`;
+      lista.innerHTML = visibles.map(filaIncidencia).join("") || `<p class="vacio">${vista === "activas" ? `No hay incidencias activas.${puede("incidencias_crear") ? " Pulsa «Nueva incidencia» para registrar una." : ""}` : "Nada por aquí."}</p>`;
     } else if (pestana === "sistema") {
       const alertas = await api("/alertas/alertas?limite=200");
       if (!$("in-lista")) return;

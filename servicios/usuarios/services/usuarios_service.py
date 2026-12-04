@@ -1,4 +1,5 @@
 import os
+import secrets
 from typing import Dict, List, Optional
 
 from usuarios.models.usuario import Consulta, Mantenimiento, Operador, Supervisor, Usuario
@@ -12,6 +13,7 @@ EQUIPO = (
 )
 PERFILES = ("supervisor", "operador", "mantenimiento", "consulta")
 DOMINIO = "ccfe.es"
+EMAIL_INVITADO = f"invitado@{DOMINIO}"
 
 
 class UsuariosService:
@@ -27,6 +29,14 @@ class UsuariosService:
         for usuario, nombre, turno in EQUIPO:
             for perfil in PERFILES:
                 self.registrar(perfil, nombre, f"{usuario}.{perfil}@{DOMINIO}", clave, turno)
+        # Cuenta de invitado: perfil de solo lectura y una contraseña aleatoria que
+        # nadie conoce, así que solo se puede entrar con ella por /auth/invitado.
+        self.registrar("consulta", "Invitado", EMAIL_INVITADO, secrets.token_urlsafe(32))
+
+    def invitado(self) -> Optional[Usuario]:
+        """Devuelve la cuenta de invitado si existe y no la ha desactivado un supervisor."""
+        usuario = self.buscar_por_email(EMAIL_INVITADO)
+        return usuario if usuario is not None and usuario.activo else None
 
     def registrar(self, tipo: str, nombre: str, email: str, password: str, turno: str = "mañana") -> Usuario:
         if self.buscar_por_email(email):

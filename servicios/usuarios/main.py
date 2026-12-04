@@ -1,3 +1,5 @@
+import os
+
 from fastapi import Depends, HTTPException
 
 from comun.aplicacion import crear_aplicacion
@@ -19,6 +21,17 @@ def login(credenciales: Credenciales, usuarios: UsuariosService = Depends(get_se
     usuario = usuarios.autenticar(credenciales.email, credenciales.password)
     if usuario is None:
         raise HTTPException(401, "Email o contraseña incorrectos")
+    return Token(access_token=crear_token(usuario.id, usuario.nombre, usuario.rol), rol=usuario.rol, nombre=usuario.nombre)
+
+
+@app.post("/auth/invitado", response_model=Token, tags=["auth"])
+def login_invitado(usuarios: UsuariosService = Depends(get_servicio)):
+    """Entra sin credenciales con el perfil de solo lectura «consulta»."""
+    if os.getenv("INVITADO", "1") != "1":
+        raise HTTPException(403, "El acceso como invitado está desactivado")
+    usuario = usuarios.invitado()
+    if usuario is None:
+        raise HTTPException(403, "El acceso como invitado está desactivado")
     return Token(access_token=crear_token(usuario.id, usuario.nombre, usuario.rol), rol=usuario.rol, nombre=usuario.nombre)
 
 

@@ -19,7 +19,7 @@ services:
     <<: *servicio
     build: { context: ., args: { SERVICIO: usuarios } }
     image: ccfe-usuarios:0.1.0
-    environment: { <<: *entorno, ROOT_PATH: /api/usuarios, DEMO_PASSWORD: "${DEMO_PASSWORD:-ccfe123}" }
+    environment: { <<: *entorno, ROOT_PATH: /api/usuarios, DEMO_PASSWORD: "${DEMO_PASSWORD:-ccfe123}", INVITADO: "${INVITADO:-1}" }
     ports: ["127.0.0.1:8091:8000"]
 
   red:
