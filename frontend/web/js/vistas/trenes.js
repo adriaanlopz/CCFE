@@ -1,3 +1,5 @@
+/* Vista de tabla de trenes: filtros, orden por columnas, teclado y exportación a CSV. */
+
 import { acciones, estado, pasaFiltros } from "../estado.js";
 import { CATEGORIAS, ESTADOS, chipCategoria, chipEstado, chipLinea, esc, hace, icono, textoRetraso } from "../util.js";
 
@@ -11,6 +13,7 @@ let orden = { campo: "retraso", sentido: -1 };
 let anteriores = new Map();
 let marcada = null;
 
+/** Valor de un tren en la columna por la que se ordena. */
 function valor(t, campo) {
   switch (campo) {
     case "numero": return t.numero;
@@ -26,25 +29,30 @@ function valor(t, campo) {
   }
 }
 
+/** Compara dos trenes según la columna y el sentido elegidos. */
 function comparar(a, b) {
   const va = valor(a, orden.campo), vb = valor(b, orden.campo);
   const resultado = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb), "es", { numeric: true });
   return resultado * orden.sentido || a.numero.localeCompare(b.numero);
 }
 
+/** Trenes filtrados y ordenados. */
 function lista() {
   return estado.trenes.filter(pasaFiltros).sort(comparar);
 }
 
+/** Barra proporcional al retraso. */
 function barraRetraso(minutos) {
   if (minutos === null || minutos === undefined || minutos <= 0) return "";
   return `<span class="barra-retraso ${minutos >= 30 ? "grave" : ""}"><i style="width:${Math.min(100, (minutos / 60) * 100)}%"></i></span>`;
 }
 
+/** HTML de la cabecera de la tabla con el orden marcado. */
 function cabecera() {
   return COLUMNAS.map(([campo, texto]) => `<th data-orden="${campo}" class="${orden.campo === campo ? (orden.sentido > 0 ? "asc" : "desc") : ""}">${texto}<i></i></th>`).join("");
 }
 
+/** Crea la vista de tabla y conecta filtros y orden. */
 export function montar(destino) {
   destino.classList.remove("sin-margen");
   const f = estado.filtros;
@@ -88,6 +96,7 @@ export function montar(destino) {
   document.addEventListener("keydown", teclado);
 }
 
+/** Permite moverse por la tabla con las flechas y abrir la ficha con Intro. */
 function teclado(e) {
   if (!document.getElementById("tr-cuerpo") || ["INPUT", "SELECT"].includes(document.activeElement?.tagName)) {
     if (!document.getElementById("tr-cuerpo")) document.removeEventListener("keydown", teclado);
@@ -104,6 +113,7 @@ function teclado(e) {
   document.querySelector(`#tr-cuerpo tr[data-id="${CSS.escape(marcada)}"]`)?.scrollIntoView({ block: "nearest" });
 }
 
+/** Descarga los trenes filtrados en CSV. */
 function exportar() {
   const filas = lista().map((t) => [
     t.numero, t.producto, t.linea || "", t.origen || "", t.destino || "", t.estacion_siguiente || "",
@@ -120,6 +130,7 @@ function exportar() {
   URL.revokeObjectURL(enlace.href);
 }
 
+/** Resumen de los trenes filtrados por estado y retraso. */
 function resumen(filtrados) {
   const cuenta = (campo, clave) => filtrados.filter((t) => t[campo] === clave).length;
   const conRetraso = filtrados.filter((t) => (t.retraso_min || 0) >= 15).length;
@@ -130,6 +141,7 @@ function resumen(filtrados) {
     <span>Con 15 min o más de retraso <b>${conRetraso}</b></span>`;
 }
 
+/** Repinta las filas de la tabla. */
 export function actualizar() {
   const cuerpo = document.getElementById("tr-cuerpo");
   if (!cuerpo) return;

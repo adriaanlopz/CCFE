@@ -1,3 +1,5 @@
+"""Graba una muestra de las fuentes de Renfe en muestras/ para el modo grabado."""
+
 import json
 import shutil
 import sys
@@ -13,6 +15,7 @@ from trenes.services.fuentes import AGENTE, FICHEROS, URLS
 
 
 def main() -> None:
+    """Descarga todas las fuentes, las guarda con la fecha y las copia a muestras/ultima."""
     destino = RAIZ / "muestras" / datetime.now().strftime("%Y-%m-%d_%H%M")
     destino.mkdir(parents=True, exist_ok=True)
     for nombre, url in URLS.items():

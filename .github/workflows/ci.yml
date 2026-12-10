@@ -1,3 +1,4 @@
+# Integración continua: en cada push a main pasa las pruebas, revisa el JavaScript y construye las imágenes.
 name: CI
 
 on:
@@ -6,6 +7,7 @@ on:
   pull_request:
 
 jobs:
+  # Pruebas de Python y comprobación de sintaxis del panel.
   pruebas:
     runs-on: ubuntu-latest
     steps:
@@ -23,6 +25,7 @@ jobs:
       - name: Sintaxis del panel
         run: for f in frontend/web/js/*.js frontend/web/js/vistas/*.js frontend/web/js/mapa/*.js; do node --experimental-default-type=module --check "$f"; done
 
+  # Construye las imágenes de Docker si las pruebas pasan.
   imagenes:
     runs-on: ubuntu-latest
     needs: pruebas

@@ -1,3 +1,5 @@
+"""Esquemas Pydantic de entrada y salida del servicio de incidencias."""
+
 from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field

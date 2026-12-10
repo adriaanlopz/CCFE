@@ -1,3 +1,5 @@
+/* Vista de incidencias y alertas: listas, filtros y formulario para registrar o editar incidencias. */
+
 import { api } from "../api.js";
 import { acciones, estado, esSupervisor, puede } from "../estado.js";
 import { avisar, esc, hace, icono } from "../util.js";
@@ -16,10 +18,12 @@ let filtroLinea = "";
 let editando = null;
 let desplegada = null;
 
+/** Formatea una fecha ISO como hora con segundos. */
 function horaCompleta(iso) {
   return iso ? new Date(iso).toLocaleTimeString("es-ES") : "";
 }
 
+/** Crea la vista de incidencias y alertas. */
 export function montar(destino) {
   destino.classList.remove("sin-margen");
   destino.innerHTML = `
@@ -52,6 +56,7 @@ export function montar(destino) {
   $("in-lista").addEventListener("click", accion);
 }
 
+/** Atiende los botones de cada fila: editar, cambiar estado, borrar, leer o ver en el mapa. */
 async function accion(e) {
   const boton = e.target.closest("[data-accion]");
   if (!boton) return;
@@ -95,10 +100,12 @@ async function accion(e) {
   actualizar();
 }
 
+/** Trenes marcados como afectados por una incidencia. */
 function afectadosDe(id) {
   return estado.trenes.filter((t) => (t.incidencias || []).some((i) => i.id === id));
 }
 
+/** HTML de una incidencia con sus botones según el perfil. */
 function filaIncidencia(i) {
   const afectados = afectadosDe(i.id);
   return `<article class="fila-trabajo incidencia g-${esc(i.gravedad)} ${i.activa ? "" : "leida"}">
@@ -121,6 +128,7 @@ function filaIncidencia(i) {
   </article>`;
 }
 
+/** HTML de una alerta. */
 function filaAlerta(a) {
   return `<article class="fila-trabajo ${esc(a.nivel)} ${a.leida ? "leida" : ""}">
     <span class="nivel-marca"></span>
@@ -134,6 +142,7 @@ function filaAlerta(a) {
   </article>`;
 }
 
+/** HTML de un aviso oficial de Renfe. */
 function filaAviso(a) {
   return `<article class="fila-trabajo aviso">
     <span class="nivel-marca"></span>
@@ -143,6 +152,7 @@ function filaAviso(a) {
   </article>`;
 }
 
+/** Pinta las listas con los filtros elegidos. */
 export async function actualizar() {
   const lista = $("in-lista");
   if (!lista) return;
@@ -186,12 +196,14 @@ export async function actualizar() {
   }
 }
 
+/** HTML de un campo para buscar una estación. */
 function campoEstacion(id, etiqueta, valor, opcional) {
   return `<label for="${id}">${etiqueta}${opcional ? ' <span class="tenue">(opcional)</span>' : ""}</label>
     <div class="buscador campo-estacion">${icono("estacion")}<input type="search" id="${id}" autocomplete="off" placeholder="Busca una estación" value="${esc(valor?.nombre || "")}" data-codigo="${esc(valor?.codigo || "")}">
       <div class="sugerencias" id="${id}-sugerencias" hidden></div></div>`;
 }
 
+/** Abre el formulario para registrar o editar una incidencia. */
 export function abrirFormulario(incidencia) {
   editando = incidencia;
   const panel = $("panel-incidencia");
@@ -227,6 +239,7 @@ export function abrirFormulario(incidencia) {
   setTimeout(() => $("fi-titulo").focus(), 50);
 }
 
+/** Conecta un campo de estación con sus sugerencias. */
 function prepararBuscador(id) {
   const campo = $(id);
   const caja = $(`${id}-sugerencias`);
@@ -253,6 +266,7 @@ function prepararBuscador(id) {
   });
 }
 
+/** Envía la incidencia nueva o modificada y muestra los errores. */
 async function guardar(e) {
   e.preventDefault();
   const error = $("fi-error");
@@ -281,6 +295,7 @@ async function guardar(e) {
   }
 }
 
+/** Cierra el formulario de incidencia. */
 export function cerrarFormulario() {
   editando = null;
   const panel = $("panel-incidencia");

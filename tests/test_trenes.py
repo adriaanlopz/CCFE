@@ -1,3 +1,5 @@
+"""Pruebas del servicio de trenes con la muestra grabada y fuentes simuladas."""
+
 from datetime import datetime, timedelta
 
 import httpx
@@ -17,7 +19,9 @@ AHORA = datetime(2030, 3, 1, 12, 0)
 
 class ClientesFalsos:
 
+    """Sustituye a los otros servicios: usa una red de muestra y guarda lo que se le envía."""
     def __init__(self) -> None:
+        """Carga la red de muestra y prepara las listas de alertas, avisos e incidencias."""
         self.red = RedService()
         self.red.cargar(FIXTURES / "gtfs_ld_muestra.zip", FIXTURES / "gtfs_cercanias_muestra.zip")
         self.alertas = []
@@ -25,22 +29,27 @@ class ClientesFalsos:
         self.incidencias = []
 
     def incidencias_activas(self):
+        """Devuelve las incidencias activas preparadas por la prueba."""
         return self.incidencias
 
     def resolver(self, estaciones, viajes):
+        """Resuelve estaciones y viajes con la red de muestra."""
         return self.red.resolver(estaciones, viajes)
 
     def crear_alerta(self, alerta):
+        """Guarda la alerta que se habría enviado."""
         self.alertas.append(alerta)
         return alerta
 
     def sincronizar_avisos(self, avisos):
+        """Guarda los avisos que se habrían enviado."""
         self.avisos = avisos
         return {}
 
 
 @pytest.fixture
 def entorno():
+    """Servicio de trenes con la muestra grabada, ya actualizado una vez."""
     clientes = ClientesFalsos()
     servicio = TrenesService(LectorFuentes("grabado", FIXTURES), clientes)
     servicio.actualizar(AHORA)
@@ -48,6 +57,7 @@ def entorno():
 
 
 def test_lee_todas_las_fuentes(entorno):
+    """Se leen todas las fuentes y aparecen trenes de larga, media distancia y Cercanías."""
     servicio, _ = entorno
     assert len(servicio.trenes) == 17
     assert all(e.disponible for e in servicio.lector.estados.values())
@@ -56,6 +66,7 @@ def test_lee_todas_las_fuentes(entorno):
 
 
 def test_productos_y_nombres(entorno):
+    """Un Alvia sale con su producto, su origen, su destino y su retraso."""
     servicio, _ = entorno
     alvia = servicio.a_dict(servicio.trenes["ld-04167"])
     assert (alvia["producto"], alvia["categoria"]) == ("Alvia", "ld")
@@ -65,6 +76,7 @@ def test_productos_y_nombres(entorno):
 
 
 def test_cercanias_linea_via_y_estado(entorno):
+    """Un Cercanías sale con su línea, su vía, su estado y su color."""
     servicio, _ = entorno
     tren = servicio.a_dict(servicio.trenes["cer-22358"])
     assert (tren["linea"], tren["via"], tren["estado"]) == ("C3", "1", "parado_estacion")
@@ -73,23 +85,27 @@ def test_cercanias_linea_via_y_estado(entorno):
 
 
 def test_retraso_corregido_en_la_medianoche():
+    """Los retrasos que cruzan la medianoche se corrigen."""
     assert corregir_medianoche(-85740) == 660
     assert corregir_medianoche(86000) == -400
     assert corregir_medianoche(120) == 120
 
 
 def test_primera_lectura_no_inunda_de_alertas(entorno):
+    """La primera lectura solo genera la alerta de inicio."""
     _, clientes = entorno
     assert [a["titulo"] for a in clientes.alertas] == ["Monitorización iniciada"]
 
 
 def test_avisos_renfe_con_lineas(entorno):
+    """Los avisos de Renfe llegan con sus líneas afectadas."""
     servicio, clientes = entorno
     assert len(servicio.avisos) == 6
     assert clientes.avisos[0]["lineas"] and "C5 (10)" in clientes.avisos[0]["lineas"]
 
 
 def test_retraso_grave_genera_una_alerta_por_umbral(entorno):
+    """Se genera una alerta al pasar de 30 min y otra al pasar de 60, sin repetirlas."""
     servicio, _ = entorno
     servicio.trenes["ld-13910"].retraso_min = 35
     primera = servicio._eventos_trenes(AHORA, silencioso=False)
@@ -102,6 +118,7 @@ def test_retraso_grave_genera_una_alerta_por_umbral(entorno):
 
 
 def test_detalle_con_recorrido_y_paso_por_estacion(entorno):
+    """La ficha trae el recorrido con paradas pasadas y pendientes, y el paso por estación."""
     servicio, _ = entorno
     detalle = servicio.detalle("ld-04167")
     nombres = [p["nombre"] for p in detalle["recorrido"]]
@@ -114,6 +131,7 @@ def test_detalle_con_recorrido_y_paso_por_estacion(entorno):
 
 
 def test_estadisticas(entorno):
+    """Las estadísticas cuentan todos los trenes y la puntualidad está entre 0 y 100."""
     servicio, _ = entorno
     datos = servicio.estadisticas()
     assert datos["total"] == 17 and datos["modo"] == "grabado"
@@ -123,11 +141,14 @@ def test_estadisticas(entorno):
 
 class HttpFalso:
 
+    """Simula las fuentes de Renfe con posiciones dadas y puede simular que no hay red."""
     def __init__(self, posiciones):
+        """Guarda las posiciones que irá devolviendo."""
         self.posiciones = posiciones
         self.caido = False
 
     def get(self, url, headers=None, timeout=None):
+        """Devuelve la siguiente posición o falla si se ha marcado como caído."""
         if self.caido:
             raise httpx.ConnectError("sin red")
         if url == URLS["flota"]:
@@ -140,6 +161,7 @@ class HttpFalso:
 
 
 def test_parado_en_via_y_fuente_caida():
+    """Un tren quieto fuera de estación da alerta de parado en vía, y una fuente caída da alerta."""
     http = HttpFalso([(40.0, -3.0), (40.01, -3.0), (40.01, -3.0), (40.01, -3.0)])
     clientes = ClientesFalsos()
     servicio = TrenesService(LectorFuentes("directo", http=http), clientes)
@@ -160,6 +182,7 @@ def test_parado_en_via_y_fuente_caida():
 
 @pytest.fixture
 def http_api(entorno):
+    """Cliente de pruebas de la API de trenes con el entorno de muestra."""
     servicio, _ = entorno
     app.dependency_overrides[get_servicio] = lambda: servicio
     with TestClient(app) as cliente:
@@ -168,6 +191,7 @@ def http_api(entorno):
 
 
 def test_api_trenes(http_api, operador, supervisor):
+    """La API exige token, filtra por categoría, da 404 si el tren no existe y solo el supervisor fuerza lecturas."""
     assert http_api.get("/trenes").status_code == 401
     assert len(http_api.get("/trenes", headers=operador).json()) == 17
     assert len(http_api.get("/trenes?categoria=cercanias", headers=operador).json()) == 9
@@ -178,6 +202,7 @@ def test_api_trenes(http_api, operador, supervisor):
 
 
 def test_velocidad_descarta_saltos_imposibles():
+    """Los saltos de posición que darían velocidades imposibles se descartan."""
     tren = TrenVisor("00002", 2)
     tren.registrar_posicion(40.0, -3.0, AHORA)
     tren.registrar_posicion(40.0, -2.99, AHORA + timedelta(seconds=1))
@@ -189,6 +214,7 @@ def test_velocidad_descarta_saltos_imposibles():
 
 
 def test_cercanias_no_pasa_de_160_kmh():
+    """En Cercanías no se aceptan velocidades de más de 160 km/h."""
     tren = TrenCercanias("1", "C5-27969-PLATF.(2)", "viaje")
     tren.registrar_posicion(40.0, -3.0, AHORA)
     tren.registrar_posicion(40.0, -2.99, AHORA + timedelta(seconds=30))
@@ -198,6 +224,7 @@ def test_cercanias_no_pasa_de_160_kmh():
 
 
 def test_una_sola_lectura_junto_a_estacion_cuenta_como_parado():
+    """Con una sola lectura, cerca de una estación cuenta como parado; tras 5 min, sin señal."""
     tren = TrenVisor("00003", 2)
     tren.registrar_posicion(40.0, -3.0, AHORA)
     assert tren.estado(AHORA + timedelta(seconds=90), True) == EstadoTren.PARADO_ESTACION
@@ -206,6 +233,7 @@ def test_una_sola_lectura_junto_a_estacion_cuenta_como_parado():
 
 
 def test_fuentes_guardan_historial_y_latencia(entorno):
+    """Cada fuente guarda su historial de lecturas y el tiempo de respuesta."""
     servicio, _ = entorno
     servicio.actualizar(AHORA + timedelta(seconds=20))
     flota = next(f for f in servicio.lector.resumen() if f["nombre"] == "flota")
@@ -214,12 +242,14 @@ def test_fuentes_guardan_historial_y_latencia(entorno):
 
 
 def test_cercanias_llevan_su_trazado(entorno):
+    """Los Cercanías llevan su trazado y los de larga distancia no."""
     servicio, _ = entorno
     assert servicio.a_dict(servicio.trenes["cer-22358"])["forma"].startswith("20_C3")
     assert servicio.a_dict(servicio.trenes["ld-04167"])["forma"] is None
 
 
 def test_rumbo_hacia_la_siguiente_estacion_y_estela(entorno):
+    """Sin moverse, el rumbo apunta a la siguiente estación; al moverse, aparece la estela."""
     servicio, _ = entorno
     alvia = servicio.trenes["ld-04167"]
     datos = servicio.a_dict(alvia)
@@ -231,6 +261,7 @@ def test_rumbo_hacia_la_siguiente_estacion_y_estela(entorno):
 
 
 def test_resumen_publico_sin_token(http_api):
+    """Los datos públicos se dan sin token y sin datos internos."""
     datos = http_api.get("/publico").json()
     assert datos["total"] == 17 and len(datos["trenes"]) == 17
     assert {"lat", "lon", "rumbo", "categoria", "estado"} <= set(datos["trenes"][0])
@@ -238,6 +269,7 @@ def test_resumen_publico_sin_token(http_api):
 
 
 def test_series_de_indicadores_y_de_cada_tren(entorno):
+    """Se guardan las series de la red y las de retraso y velocidad de cada tren."""
     servicio, _ = entorno
     servicio.trenes["ld-04167"].retraso_min = 80
     servicio.actualizar(AHORA + timedelta(seconds=15))
@@ -251,6 +283,7 @@ def test_series_de_indicadores_y_de_cada_tren(entorno):
 
 
 def test_un_salto_de_retraso_sin_confirmar_no_se_acepta():
+    """Un salto de retraso de 20 min o más solo se acepta si se confirma."""
     tren = TrenVisor("00004", 2)
     tren.actualizar_retraso(0)
     tren.actualizar_retraso(91)
@@ -265,6 +298,7 @@ def test_un_salto_de_retraso_sin_confirmar_no_se_acepta():
 
 
 def test_afectados_por_zona_y_por_recorrido(entorno):
+    """Un tren es afectado si está en la zona o si su recorrido pasa por el tramo."""
     servicio, _ = entorno
     alvia = servicio.trenes["ld-04167"]
     zona = servicio.afectados([], [[alvia.posicion.lat, alvia.posicion.lon]], 500)
@@ -275,6 +309,7 @@ def test_afectados_por_zona_y_por_recorrido(entorno):
 
 
 def test_las_incidencias_marcan_los_trenes_y_su_retraso_previsto(entorno):
+    """Una incidencia activa marca al tren afectado y suma su retraso previsto."""
     servicio, clientes = entorno
     clientes.incidencias = [{"id": "i1", "titulo": "Avería", "tipo_texto": "Avería", "gravedad": "grave", "tramo": "Irun",
                              "retraso_estimado": 40, "desde": {"codigo": "11600", "lat": 43.339, "lon": -1.79}, "hasta": None, "radio_m": 1500}]

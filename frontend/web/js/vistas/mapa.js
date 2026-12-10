@@ -1,3 +1,5 @@
+/* Vista del mapa: capas, filtros, buscador, trenes animados, incidencias y recorrido del tren elegido. */
+
 import { api } from "../api.js";
 import { acciones, estado, pasaFiltros, trenPorId } from "../estado.js";
 import { CapaEstaciones, CapaVias, FONDOS, Fondo, RedLineas, crearPanes, geometriaForma } from "../mapa/fondos.js";
@@ -32,22 +34,26 @@ let esperaBusqueda = null;
 
 const $ = (id) => document.getElementById(id);
 
+/** Guarda las capas elegidas en el navegador. */
 function guardarCapas() {
   guardarPreferencia("capas", estado.capas);
 }
 
+/** Botones para filtrar por categoría. */
 function chipsCategoria() {
   return Object.entries(CATEGORIAS).map(([clave, texto]) => `
     <button type="button" class="chip-filtro ${estado.filtros.categorias.has(clave) ? "activo" : ""}" data-categoria="${clave}" style="--c:${COLORES[clave]}">
       <i class="muestra"></i><span>${texto}</span><b data-cuenta-categoria="${clave}">0</b></button>`).join("");
 }
 
+/** Botones para filtrar por estado. */
 function chipsEstado() {
   return Object.entries(ESTADOS).map(([clave, texto]) => `
     <button type="button" class="chip-filtro ${estado.filtros.estados.has(clave) ? "activo" : ""}" data-estado="${clave}">
       <i class="simbolo">${SIMBOLOS[clave]}</i><span>${texto}</span><b data-cuenta-estado="${clave}">0</b></button>`).join("");
 }
 
+/** HTML del panel de capas con sus interruptores. */
 function panelCapas() {
   const c = estado.capas;
   const interruptor = (clave, texto, ayuda) => `
@@ -66,6 +72,7 @@ function panelCapas() {
     ${interruptor("atenuar", "Resaltar el tren elegido", "Atenúa el resto al seleccionar uno")}`;
 }
 
+/** Crea el mapa con sus capas y controles. */
 export function montar(destino) {
   destino.classList.add("sin-margen");
   destino.innerHTML = `
@@ -139,6 +146,7 @@ export function montar(destino) {
   setTimeout(() => mapa && mapa.invalidateSize(), 60);
 }
 
+/** Muestra u oculta cada capa según lo elegido. */
 function aplicarCapas() {
   const c = estado.capas;
   const tono = fondo.tono;
@@ -147,6 +155,7 @@ function aplicarCapas() {
   estaciones.mostrar(c.estaciones, tono);
 }
 
+/** Conecta los filtros, el buscador y los interruptores del mapa. */
 function conectarControles(destino) {
   const panel = $("panel-mapa");
   L.DomEvent.disableClickPropagation(panel);
@@ -223,11 +232,13 @@ function conectarControles(destino) {
   };
 }
 
+/** Cierra las sugerencias al pulsar fuera del buscador. */
 function cerrarSugerencias(e) {
   const caja = $("mapa-sugerencias");
   if (caja && !e.target.closest(".buscador")) caja.hidden = true;
 }
 
+/** Activa o desactiva un filtro de categoría o de estado. */
 function alternar(evento, tipo, conjunto) {
   const boton = evento.target.closest(`[data-${tipo}]`);
   if (!boton) return;
@@ -246,6 +257,7 @@ function alternar(evento, tipo, conjunto) {
   actualizar();
 }
 
+/** Busca trenes y estaciones mientras se escribe. */
 async function sugerir(texto) {
   const caja = $("mapa-sugerencias");
   if (!caja) return;
@@ -265,6 +277,7 @@ async function sugerir(texto) {
   caja.hidden = false;
 }
 
+/** Abre la ventana de una estación con los trenes que van a pasar. */
 async function fichaEstacion(estacion) {
   if (!mapa) return;
   const ventana = L.popup({ className: "popup-estacion", maxWidth: 360, minWidth: 300, offset: [0, -4], autoPanPaddingTopLeft: [330, 20] })
@@ -284,6 +297,7 @@ async function fichaEstacion(estacion) {
   ventana.getElement()?.querySelectorAll("[data-tren]").forEach((b) => { b.onclick = () => { mapa.closePopup(); acciones.abrirDetalle(b.dataset.tren); }; });
 }
 
+/** Muestra la tarjeta rápida de un tren al pasar el ratón. */
 function mostrarTarjeta(tren, punto) {
   const tarjeta = $("mapa-tarjeta");
   if (!tarjeta) return;
@@ -305,6 +319,7 @@ function mostrarTarjeta(tren, punto) {
   tarjeta.style.transform = `translate(${x}px, ${y}px)`;
 }
 
+/** Corrige el centro del mapa para que no lo tape la ficha lateral. */
 function desplazado(latlng, zoom) {
   const panel = document.getElementById("panel-detalle");
   const ancho = panel && !panel.hidden ? panel.offsetWidth : 0;
@@ -312,6 +327,7 @@ function desplazado(latlng, zoom) {
   return mapa.unproject(mapa.project(latlng, zoom).add([ancho / 2, 0]), zoom);
 }
 
+/** Mueve el mapa con el tren que se está siguiendo. */
 function seguirFotograma() {
   if (!estado.seguir || !estado.detalleId || volando || !mapa) return;
   const p = capaTrenes.posicion(estado.detalleId);
@@ -322,6 +338,7 @@ function seguirFotograma() {
   if (Math.hypot(actual.x - deseado.x, actual.y - deseado.y) > 0.6) mapa.setView(centro, mapa.getZoom(), { animate: false });
 }
 
+/** Activa o desactiva el seguimiento del tren abierto. */
 export function seguir(activar) {
   if (!mapa || !estado.detalleId) return;
   estado.seguir = activar;
@@ -336,6 +353,7 @@ export function seguir(activar) {
   mapa.flyTo(desplazado(p, zoom), zoom, { duration: 1.2 });
 }
 
+/** Deja sitio en el mapa cuando la ficha está abierta. */
 function ajustarLateral() {
   const contenedor = $("mapa-contenedor");
   if (!contenedor) return;
@@ -343,6 +361,7 @@ function ajustarLateral() {
   contenedor.style.setProperty("--derecha", `${ancho}px`);
 }
 
+/** Muestra la barra de seguimiento del tren. */
 function pintarBarraSeguir() {
   ajustarLateral();
   const barra = $("barra-seguir");
@@ -364,6 +383,7 @@ function pintarBarraSeguir() {
     </div>`;
 }
 
+/** Actualiza el pie del mapa con los trenes visibles y la hora de los datos. */
 function pintarPie() {
   const caja = $("mapa-estado");
   if (!caja || !capaTrenes) return;
@@ -371,6 +391,7 @@ function pintarPie() {
   caja.innerHTML = `<span class="punto-vivo ${e?.modo === "grabado" ? "" : "vivo"}"></span>${capaTrenes.visibles.size} de ${estado.trenes.length} trenes · datos de Renfe ${hace(e?.actualizado)}${e?.modo === "grabado" ? " · <b>modo grabado</b>" : ""}`;
 }
 
+/** Pasa los trenes nuevos a la capa animada y repinta incidencias y pie. */
 export function actualizar() {
   if (!mapa || !capaTrenes) return;
   capaTrenes.datos(estado.trenes, pasaFiltros);
@@ -385,6 +406,7 @@ export function actualizar() {
   if (estado.incidenciaFoco) enfocarIncidencia(estado.incidenciaFoco);
 }
 
+/** Dibuja en el mapa la zona de cada incidencia activa. */
 function pintarIncidencias() {
   if (!capaIncidencias) return;
   const lista = estado.incidencias || [];
@@ -407,6 +429,7 @@ function pintarIncidencias() {
   }
 }
 
+/** Centra el mapa en una incidencia. */
 export function enfocarIncidencia(id) {
   const incidencia = (estado.incidencias || []).find((i) => i.id === id);
   estado.incidenciaFoco = null;
@@ -417,6 +440,7 @@ export function enfocarIncidencia(id) {
   else mapa.flyToBounds(limites, { ...MARGEN_ESPANA, maxZoom: 12, duration: 1 });
 }
 
+/** Dibuja el recorrido y las paradas del tren elegido. */
 export function mostrarRecorrido(detalle) {
   if (!mapa || !capaTrenes) return;
   capaRecorrido.clearLayers();
@@ -439,20 +463,24 @@ export function mostrarRecorrido(detalle) {
   pintarBarraSeguir();
 }
 
+/** Quita el recorrido dibujado. */
 export function limpiarRecorrido() {
   if (capaRecorrido) capaRecorrido.clearLayers();
   if (capaTrenes) capaTrenes.seleccionar(null);
   pintarBarraSeguir();
 }
 
+/** Centra el mapa en unas coordenadas. */
 export function centrarEn(lat, lon, zoom = 11) {
   if (mapa) mapa.flyTo(desplazado(L.latLng(lat, lon), Math.max(mapa.getZoom(), zoom)), Math.max(mapa.getZoom(), zoom), { duration: 0.8 });
 }
 
+/** Indica si el mapa está creado. */
 export function montado() {
   return Boolean(mapa);
 }
 
+/** Destruye el mapa y para sus temporizadores. */
 export function desmontar() {
   clearInterval(reloj);
   document.removeEventListener("click", cerrarSugerencias);

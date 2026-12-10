@@ -1,3 +1,5 @@
+"""Descarga de los horarios GTFS de Renfe y lectura de sus tablas CSV."""
+
 import csv
 import io
 import logging
@@ -17,6 +19,7 @@ log = logging.getLogger("ccfe.red")
 
 
 def descargar(url: str, destino: Path, horas_validez: int = HORAS_VALIDEZ) -> Path:
+    """Descarga un fichero si no hay copia reciente; si falla, usa la copia anterior."""
     if destino.exists() and time.time() - destino.stat().st_mtime < horas_validez * 3600:
         return destino
     destino.parent.mkdir(parents=True, exist_ok=True)
@@ -38,6 +41,7 @@ def descargar(url: str, destino: Path, horas_validez: int = HORAS_VALIDEZ) -> Pa
 
 
 def leer_tabla(ruta_zip: Path, nombre: str) -> Iterator[dict]:
+    """Lee una tabla CSV de dentro del zip GTFS y devuelve sus filas como diccionarios."""
     with zipfile.ZipFile(ruta_zip) as archivo:
         if nombre not in archivo.namelist():
             return

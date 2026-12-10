@@ -1,3 +1,5 @@
+/* Capa animada de trenes: los mueve suavemente sobre las vías entre lecturas y los dibuja en canvas. */
+
 import { CORTOS, colorTren } from "../util.js";
 
 const METROS_GRADO = 111320;
@@ -28,10 +30,12 @@ const TONOS = {
   claro: { cuerpo: "#141920", borde: "#ffffff", rastro: "20,25,32", cristal: "rgba(255,255,255,.75)", texto: "#111820", contorno: "rgba(255,255,255,.95)", halo: "20,25,32" },
 };
 
+/** Convierte grados en radianes. */
 function rad(grados) {
   return (grados * Math.PI) / 180;
 }
 
+/** Desplaza un punto unos metros en una dirección. */
 function mover(lat, lon, rumbo, metros) {
   return [
     lat + (metros * Math.cos(rad(rumbo))) / METROS_GRADO,
@@ -39,16 +43,19 @@ function mover(lat, lon, rumbo, metros) {
   ];
 }
 
+/** Distancia aproximada en metros entre dos puntos. */
 function distancia(lat1, lon1, lat2, lon2) {
   const x = (lon2 - lon1) * METROS_GRADO * Math.cos(rad((lat1 + lat2) / 2));
   const y = (lat2 - lat1) * METROS_GRADO;
   return Math.hypot(x, y);
 }
 
+/** Diferencia entre dos rumbos, entre -180 y 180 grados. */
 function diferenciaAngulo(a, b) {
   return ((b - a + 540) % 360) - 180;
 }
 
+/** Proyecta un punto sobre un segmento y da la distancia y la posición. */
 function proyectarTramo(lat, lon, a, b) {
   const escala = METROS_GRADO * Math.cos(rad(lat));
   const ax = (a[1] - lon) * escala, ay = (a[0] - lat) * METROS_GRADO;
@@ -59,8 +66,10 @@ function proyectarTramo(lat, lon, a, b) {
   return { t, d: Math.hypot(ax + dx * t, ay + dy * t) };
 }
 
+/** Línea con distancias acumuladas para mover un tren a lo largo de ella. */
 export class Trazado {
 
+  /** Calcula las distancias acumuladas del trazado. */
   constructor(coordenadas) {
     this.puntos = coordenadas.map(([lat, lon]) => [lat, lon]);
     this.acumulado = [0];
@@ -71,6 +80,7 @@ export class Trazado {
     this.largo = this.acumulado[this.acumulado.length - 1] || 0;
   }
 
+  /** Punto del trazado más cercano a unas coordenadas. */
   proyectar(lat, lon) {
     let mejor = { d: Infinity, s: 0, i: 1 };
     for (let i = 1; i < this.puntos.length; i++) {
@@ -80,6 +90,7 @@ export class Trazado {
     return mejor;
   }
 
+  /** Rumbo del trazado en un tramo. */
   rumboEn(i) {
     const [a, b] = [this.puntos[Math.max(0, i - 1)], this.puntos[Math.min(this.puntos.length - 1, i)]];
     const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0]));
@@ -87,6 +98,7 @@ export class Trazado {
     return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
   }
 
+  /** Coordenadas y rumbo a una distancia del inicio. */
   punto(s) {
     const objetivo = Math.max(0, Math.min(this.largo, s));
     let bajo = 1, alto = this.acumulado.length - 1;
@@ -102,6 +114,7 @@ export class Trazado {
     return { lat: a[0] + (b[0] - a[0]) * t, lon: a[1] + (b[1] - a[1]) * t, i };
   }
 
+  /** Avanza unos metros por el trazado desde una posición. */
   avanzar(lat, lon, metros, rumbo) {
     if (this.puntos.length < 2) return null;
     const proyeccion = this.proyectar(lat, lon);
@@ -114,6 +127,7 @@ export class Trazado {
     return { lat: destino.lat, lon: destino.lon, rumbo: rumboFinal, trazado: this, s, sentido };
   }
 
+  /** Puntos del trazado entre dos distancias. */
   tramo(desde, hasta) {
     const [a, b] = desde <= hasta ? [desde, hasta] : [hasta, desde];
     const inicio = this.punto(a), fin = this.punto(b);
@@ -123,6 +137,7 @@ export class Trazado {
     return desde <= hasta ? puntos : puntos.reverse();
   }
 
+  /** Corta el trazado en el punto más cercano a una posición. */
   partir(lat, lon) {
     const { s } = this.proyectar(lat, lon);
     const corte = this.punto(s);
@@ -132,8 +147,10 @@ export class Trazado {
   }
 }
 
+/** Índice por celdas de las líneas para encontrar la vía de cada tren. */
 export class IndiceLineas {
 
+  /** Reparte los trazados de las líneas en celdas. */
   constructor(lineas) {
     this.lineas = lineas.filter((l) => l.coords?.length > 1).map((l) => ({ ...l, trazado: new Trazado(l.coords) }));
     this.celdas = new Map();
@@ -154,6 +171,7 @@ export class IndiceLineas {
     });
   }
 
+  /** Busca la línea más probable por la que va un tren. */
   buscar(lat, lon, tren) {
     const pesos = PESOS[tren.categoria] || PESOS.md;
     const radio = RADIO_VIA_M[tren.categoria] || 5000;
@@ -190,8 +208,10 @@ export class IndiceLineas {
   }
 }
 
+/** Capa que anima y dibuja todos los trenes en un canvas. */
 export class CapaTrenes {
 
+  /** Crea el canvas, conecta los eventos del mapa y arranca la animación. */
   constructor(mapa, contenedor, opciones) {
     this.mapa = mapa;
     this.opciones = opciones;
@@ -224,12 +244,14 @@ export class CapaTrenes {
     this.bucle = requestAnimationFrame((t) => this.fotograma(t));
   }
 
+  /** Para la animación y desconecta los eventos. */
   destruir() {
     cancelAnimationFrame(this.bucle);
     Object.entries(this.eventos).forEach(([nombre, funcion]) => this.mapa.off(nombre, funcion));
     this.canvas.remove();
   }
 
+  /** Ajusta el canvas al tamaño del mapa y a la densidad de la pantalla. */
   ajustar() {
     const tamano = this.mapa.getSize();
     const ratio = window.devicePixelRatio || 1;
@@ -240,10 +262,12 @@ export class CapaTrenes {
     this.ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   }
 
+  /** Índice de líneas disponible, o null. */
   indice() {
     return this.opciones.indice ? this.opciones.indice() : null;
   }
 
+  /** Coloca un tren sobre la línea más probable. */
   encarrilar(e, indice) {
     if (!indice) return null;
     const encontrado = indice.buscar(e.baseLat, e.baseLon, e.tren);
@@ -256,6 +280,7 @@ export class CapaTrenes {
     return { trazado: encontrado.trazado, s: encontrado.s, sentido };
   }
 
+  /** Crea la estela inicial del tren con sus últimas posiciones. */
   sembrarRastro(e, estela, ahoraMs) {
     const puntos = (estela || []).slice(0, -1);
     e.rastro = puntos.map(([lat, lon], i) => {
@@ -268,6 +293,7 @@ export class CapaTrenes {
     });
   }
 
+  /** Recibe la nueva lectura de trenes y prepara su animación. */
   datos(trenes, filtro) {
     const presentes = new Set();
     this.visibles = new Set();
@@ -302,6 +328,7 @@ export class CapaTrenes {
     for (const id of [...this.estados.keys()]) if (!presentes.has(id)) this.estados.delete(id);
   }
 
+  /** Asigna al tren elegido el trazado de su recorrido. */
   ponerTrazado(id, coordenadas) {
     for (const e of this.estados.values()) e.trazado = null;
     const e = this.estados.get(id);
@@ -309,16 +336,19 @@ export class CapaTrenes {
     return e?.trazado || null;
   }
 
+  /** Marca un tren como seleccionado. */
   seleccionar(id) {
     this.seleccionado = id;
     if (!id) for (const e of this.estados.values()) e.trazado = null;
   }
 
+  /** Posición animada actual de un tren. */
   posicion(id) {
     const e = this.estados.get(id);
     return e ? L.latLng(e.lat, e.lon) : null;
   }
 
+  /** Calcula hacia dónde debe moverse el tren hasta la siguiente lectura. */
   objetivo(e) {
     const tren = e.tren;
     const velocidad = (tren.velocidad_kmh || 0) / 3.6;
@@ -340,6 +370,7 @@ export class CapaTrenes {
     return { lat, lon, rumbo: tren.rumbo };
   }
 
+  /** Mueve y dibuja todos los trenes en cada fotograma. */
   fotograma(ahora) {
     const paso = Math.min(0.25, (ahora - this.ultimo) / 1000);
     this.ultimo = ahora;
@@ -386,6 +417,7 @@ export class CapaTrenes {
     this.bucle = requestAnimationFrame((t) => this.fotograma(t));
   }
 
+  /** Avanza el tren por su trazado hacia su posición objetivo. */
   avanzarPorPista(e, objetivo, paso, k) {
     const pista = objetivo.trazado;
     const sentido = objetivo.sentido;
@@ -402,6 +434,7 @@ export class CapaTrenes {
     objetivo.rumbo = (pista.rumboEn(punto.i) + (sentido > 0 ? 0 : 180)) % 360;
   }
 
+  /** Tren más cercano a un punto de la pantalla. */
   buscar(punto, radio = RADIO_TOQUE) {
     if (!punto) return null;
     let mejor = null, distanciaMejor = Infinity;
@@ -412,6 +445,7 @@ export class CapaTrenes {
     return mejor;
   }
 
+  /** Resalta el tren bajo el ratón. */
   pasar(punto) {
     const id = this.buscar(punto);
     if (id !== this.encima) {
@@ -422,6 +456,7 @@ export class CapaTrenes {
     this.opciones.alPasar(e ? e.tren : null, punto);
   }
 
+  /** Tamaño del dibujo del tren según el zoom y su composición. */
   medidas(e, zoom) {
     const metrosPixel = (40075016.686 * Math.cos(rad(e.lat))) / (256 * 2 ** zoom);
     const unidades = Math.max(1, Math.min(2, e.tren.material?.length || 1));
@@ -466,6 +501,7 @@ export class CapaTrenes {
     for (const [e, p] of etiquetas) this.etiqueta(ctx, e.tren, p, this.medidas(e, zoom), tono, e.tren.id === this.seleccionado);
   }
 
+  /** Dibuja la estela del tren. */
   estela(ctx, e, p, m, zoom, ahora, destacado, tono) {
     const tren = e.tren;
     const enMarcha = tren.estado === "en_marcha" && (tren.velocidad_kmh || 0) >= 3 && e.rumbo !== null && e.rumbo !== undefined;
@@ -507,6 +543,7 @@ export class CapaTrenes {
     ctx.restore();
   }
 
+  /** Dibuja el halo del tren seleccionado o destacado. */
   halo(ctx, p, m, ahora, seleccionado, tono) {
     const radio = Math.max(15, m.largo / 2 + 7);
     ctx.save();
@@ -527,6 +564,7 @@ export class CapaTrenes {
     ctx.restore();
   }
 
+  /** Dibuja el tren con su forma, color y sentido. */
   figura(ctx, e, p, m, ahora, tono) {
     const tren = e.tren;
     const { largo: L, ancho: W } = m;
@@ -619,6 +657,7 @@ export class CapaTrenes {
     this.insignia(ctx, tren, p, L, tono);
   }
 
+  /** Dibuja el aviso de incidencia o de retraso sobre el tren. */
   insignia(ctx, tren, p, L, tono) {
     if (tren.incidencias?.length && L >= 10) {
       const x = p.x - 9, y = p.y - 9;
@@ -661,6 +700,7 @@ export class CapaTrenes {
     }
   }
 
+  /** Dibuja el tren siguiendo la curva de la vía. */
   figuraCurva(ctx, e, m, tono) {
     const largoM = m.largo * m.metrosPixel;
     const sentido = e.sentidoPista;
@@ -718,6 +758,7 @@ export class CapaTrenes {
     return true;
   }
 
+  /** Dibuja el número o la línea del tren junto a él. */
   etiqueta(ctx, tren, p, m, tono, fuerte) {
     const base = tren.linea ? `${tren.linea} ${tren.numero}` : `${tren.categoria === "cercanias" ? "" : CORTOS[tren.categoria] + " "}${tren.numero}`;
     const texto = (tren.retraso_min || 0) >= 5 ? `${base}  +${tren.retraso_min}'` : base;

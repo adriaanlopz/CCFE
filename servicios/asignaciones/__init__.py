@@ -1,0 +1,1 @@
+"""Microservicio asignaciones de CCFE."""

@@ -1,3 +1,4 @@
+# Lo que no se copia a las imágenes de Docker: git, entornos, cachés, pruebas, documentación y secretos.
 .git
 .github
 .venv

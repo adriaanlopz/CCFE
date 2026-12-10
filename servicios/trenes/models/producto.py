@@ -1,3 +1,5 @@
+"""Productos comerciales de Renfe y su categoría (AV, LD, MD o Cercanías)."""
+
 from enum import Enum
 
 
@@ -10,6 +12,7 @@ class Categoria(str, Enum):
 
     @property
     def texto(self) -> str:
+        """Nombre legible de la categoría."""
         return {"av": "Alta Velocidad", "ld": "Larga Distancia", "md": "Media Distancia", "cercanias": "Cercanías"}[self.value]
 
 
@@ -43,4 +46,5 @@ PRODUCTOS = {
 
 
 def producto(codigo: int) -> tuple[str, Categoria]:
+    """Devuelve el nombre y la categoría de un código de producto de Renfe."""
     return PRODUCTOS.get(codigo, (f"Producto {codigo}", Categoria.MEDIA_DISTANCIA))

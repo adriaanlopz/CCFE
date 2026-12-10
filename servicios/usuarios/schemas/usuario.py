@@ -1,3 +1,5 @@
+"""Esquemas Pydantic de entrada y salida del servicio de usuarios."""
+
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field

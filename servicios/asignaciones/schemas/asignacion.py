@@ -1,3 +1,5 @@
+"""Esquemas Pydantic de entrada y salida del servicio de asignaciones."""
+
 from datetime import datetime
 from typing import List, Optional
 

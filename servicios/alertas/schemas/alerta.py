@@ -1,3 +1,5 @@
+"""Esquemas Pydantic de entrada y salida del servicio de alertas."""
+
 from typing import List, Optional
 
 from pydantic import BaseModel, Field

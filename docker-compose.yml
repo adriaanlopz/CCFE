@@ -1,3 +1,7 @@
+# CCFE completo: seis microservicios, el panel web y Caddy (solo en producción).
+# En local: docker compose up -d --build y abrir http://localhost:8090
+
+# Configuración común a los seis microservicios (se reutiliza con <<: *servicio).
 x-servicio: &servicio
   restart: unless-stopped
   environment: &entorno
@@ -15,6 +19,7 @@ x-servicio: &servicio
 # pero en el servidor no quedan abiertos a internet. Docker se salta el cortafuegos
 # UFW, así que esta es la forma segura de cerrarlos.
 services:
+  # Usuarios y login: emite los tokens JWT. DEMO_PASSWORD es la contraseña de las cuentas de prueba.
   usuarios:
     <<: *servicio
     build: { context: ., args: { SERVICIO: usuarios } }
@@ -22,6 +27,7 @@ services:
     environment: { <<: *entorno, ROOT_PATH: /api/usuarios, DEMO_PASSWORD: "${DEMO_PASSWORD:-ccfe123}", INVITADO: "${INVITADO:-1}" }
     ports: ["127.0.0.1:8091:8000"]
 
+  # Red ferroviaria: estaciones, líneas y mapa a partir de los GTFS de Renfe (caché en un volumen).
   red:
     <<: *servicio
     build: { context: ., args: { SERVICIO: red } }
@@ -30,6 +36,7 @@ services:
     volumes: ["datos_red:/datos"]
     ports: ["127.0.0.1:8092:8000"]
 
+  # Trenes en tiempo real: lee Renfe cada TRENES_INTERVALO segundos, en directo o desde la muestra grabada.
   trenes:
     <<: *servicio
     build: { context: ., args: { SERVICIO: trenes } }
@@ -42,6 +49,7 @@ services:
       TRENES_INTERVALO: ${TRENES_INTERVALO:-15}
     ports: ["127.0.0.1:8093:8000"]
 
+  # Alertas automáticas y avisos oficiales de Renfe.
   alertas:
     <<: *servicio
     build: { context: ., args: { SERVICIO: alertas } }
@@ -49,6 +57,7 @@ services:
     environment: { <<: *entorno, ROOT_PATH: /api/alertas }
     ports: ["127.0.0.1:8094:8000"]
 
+  # Incidencias que registran los operadores.
   incidencias:
     <<: *servicio
     build: { context: ., args: { SERVICIO: incidencias } }
@@ -56,6 +65,7 @@ services:
     environment: { <<: *entorno, ROOT_PATH: /api/incidencias }
     ports: ["127.0.0.1:8095:8000"]
 
+  # Asignación de vías de llegada en las estaciones.
   asignaciones:
     <<: *servicio
     build: { context: ., args: { SERVICIO: asignaciones } }
@@ -63,6 +73,7 @@ services:
     environment: { <<: *entorno, ROOT_PATH: /api/asignaciones }
     ports: ["127.0.0.1:8096:8000"]
 
+  # Panel web (nginx) en http://localhost:8090; arranca cuando los seis servicios están sanos.
   panel:
     build: { context: ., dockerfile: frontend/Dockerfile }
     image: ccfe-panel:0.1.0
@@ -98,6 +109,7 @@ services:
     depends_on:
       panel: { condition: service_healthy }
 
+# Datos que se conservan entre reinicios: caché de la red y certificados de Caddy.
 volumes:
   datos_red:
   caddy_datos:

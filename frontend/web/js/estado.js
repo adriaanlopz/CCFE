@@ -1,3 +1,5 @@
+/* Estado compartido del panel: usuario, trenes, alertas, filtros y permisos por perfil. */
+
 import { preferencia } from "./util.js";
 
 export const estado = {
@@ -29,18 +31,22 @@ const PERMISOS = {
   vias: ["operador", "supervisor"],
 };
 
+/** Indica si el perfil del usuario puede hacer la acción indicada. */
 export function puede(accion) {
   return (PERMISOS[accion] || []).includes(estado.usuario?.rol);
 }
 
+/** Indica si el usuario es supervisor. */
 export function esSupervisor() {
   return estado.usuario?.rol === "supervisor";
 }
 
+/** Busca un tren por su id en la última lectura. */
 export function trenPorId(id) {
   return estado.trenes.find((t) => t.id === id);
 }
 
+/** Indica si un tren cumple los filtros de categoría, estado, texto y retraso. */
 export function pasaFiltros(tren) {
   const f = estado.filtros;
   if (!f.categorias.has(tren.categoria) || !f.estados.has(tren.estado)) return false;

@@ -1,3 +1,4 @@
+# Archivos que no se suben al repositorio: cachés, entornos virtuales, secretos y configuración del editor.
 __pycache__/
 *.py[cod]
 .venv/

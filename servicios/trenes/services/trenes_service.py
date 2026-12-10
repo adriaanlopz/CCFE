@@ -1,3 +1,5 @@
+"""Lógica del servicio de trenes: seguimiento en tiempo real, estados, afectados y alertas."""
+
 import logging
 import re
 from collections import deque
@@ -20,6 +22,7 @@ PATRON_RUTA = re.compile(r"^(?P<nucleo>\d{2})T\d{4}(?P<linea>.+)$")
 
 
 def corregir_medianoche(segundos: int) -> int:
+    """Corrige retrasos que cruzan la medianoche y saldrían de casi 24 horas."""
     if segundos > 43200:
         return segundos - 86400
     if segundos < -43200:
@@ -28,6 +31,7 @@ def corregir_medianoche(segundos: int) -> int:
 
 
 def entero(valor) -> Optional[int]:
+    """Convierte un valor a entero, o None si no se puede."""
     try:
         return int(str(valor).strip())
     except (TypeError, ValueError):
@@ -38,6 +42,7 @@ class TrenesService:
     """Sigue los trenes en tiempo real, calcula su estado y genera las alertas."""
 
     def __init__(self, lector: LectorFuentes, clientes=None) -> None:
+        """Crea el servicio vacío con el lector de fuentes y los clientes de otros servicios."""
         self.lector: LectorFuentes = lector
         self.clientes = clientes
         self.trenes: Dict[str, Tren] = {}
@@ -55,6 +60,7 @@ class TrenesService:
         self.afectacion: Dict[str, List[dict]] = {}
 
     def actualizar(self, ahora: Optional[datetime] = None) -> List[dict]:
+        """Hace un ciclo completo: lee las fuentes, actualiza los trenes y envía las alertas."""
         ahora = ahora or datetime.now()
         eventos: List[dict] = []
         vistos_ld = self._leer_visor(ahora)
@@ -78,6 +84,7 @@ class TrenesService:
         return eventos
 
     def _anotar_serie(self, ahora: datetime) -> None:
+        """Guarda los totales del ciclo para la gráfica de evolución."""
         resumen = self._resumen()
         self.serie.append({
             "t": ahora.isoformat(timespec="seconds"), "total": resumen["total"],
@@ -87,6 +94,7 @@ class TrenesService:
         })
 
     def _leer_visor(self, ahora: datetime) -> Optional[set]:
+        """Lee la flota de AV, LD y MD y actualiza esos trenes; devuelve los vistos."""
         try:
             flota = self.lector.leer("flota")
         except Exception:
@@ -128,6 +136,7 @@ class TrenesService:
         return vistos
 
     def _leer_cercanias(self, ahora: datetime) -> Optional[set]:
+        """Lee posiciones y retrasos de Cercanías y actualiza esos trenes; devuelve los vistos."""
         try:
             posiciones = self.lector.leer("posiciones")
         except Exception:
@@ -172,6 +181,7 @@ class TrenesService:
         return vistos
 
     def _leer_avisos(self) -> None:
+        """Lee los avisos de Renfe y, si cambian, los envía al servicio de alertas."""
         try:
             datos = self.lector.leer("avisos")
         except Exception:
@@ -201,6 +211,7 @@ class TrenesService:
                 pass
 
     def _olvidar(self, ahora: datetime, vistos_ld: Optional[set], vistos_cer: Optional[set]) -> None:
+        """Quita los trenes que llevan 15 minutos sin aparecer en su fuente."""
         limite = ahora - timedelta(minutes=MINUTOS_OLVIDO)
         for id_tren in list(self.trenes):
             tren = self.trenes[id_tren]
@@ -211,6 +222,7 @@ class TrenesService:
                 self._parado_avisado.discard(id_tren)
 
     def _leer_incidencias(self) -> None:
+        """Lee las incidencias activas y calcula a qué trenes afecta cada una."""
         leer = getattr(self.clientes, "incidencias_activas", None)
         if leer is None:
             return
@@ -231,6 +243,7 @@ class TrenesService:
         self.afectacion = afectacion
 
     def afectados(self, estaciones: List[str], tramo: List[List[float]], radio_m: int = 1500) -> List[dict]:
+        """Devuelve los trenes en la zona, con próxima parada en ella o con recorrido por el tramo."""
         codigos = {c.lstrip("0") for c in estaciones if c}
         resultado = []
         for tren in list(self.trenes.values()):
@@ -250,6 +263,7 @@ class TrenesService:
         return resultado
 
     def _resolver_nombres(self) -> None:
+        """Pide al servicio de red los nombres de estaciones y líneas que faltan."""
         if self.clientes is None:
             return
         codigos, viajes = set(), set()
@@ -276,6 +290,7 @@ class TrenesService:
                 tren.linea = self.lineas.get(tren.id_viaje)
 
     def cerca_de_estacion(self, tren: Tren) -> bool:
+        """Indica si el tren está a menos de 600 m de su estación anterior o siguiente."""
         posicion = tren.posicion
         if posicion is None:
             return False
@@ -286,9 +301,11 @@ class TrenesService:
         return False
 
     def estado_de(self, tren: Tren, ahora: Optional[datetime] = None) -> EstadoTren:
+        """Calcula el estado actual de un tren."""
         return tren.estado(ahora or self.actualizado_en or datetime.now(), self.cerca_de_estacion(tren))
 
     def _eventos_fuentes(self) -> List[dict]:
+        """Genera alertas cuando una fuente de Renfe cae o se recupera."""
         eventos = []
         for nombre, estado in self.lector.estados.items():
             if nombre == "recorridos":
@@ -304,6 +321,7 @@ class TrenesService:
         return eventos
 
     def _eventos_trenes(self, ahora: datetime, silencioso: bool) -> List[dict]:
+        """Genera alertas de retraso (30 y 60 min) y de tren parado en vía más de 5 min."""
         eventos = []
         for tren in self.trenes.values():
             retraso = tren.retraso_min or 0
@@ -327,9 +345,11 @@ class TrenesService:
         return eventos
 
     def _evento(self, tren: Tren, tipo: str, nivel: str, titulo: str, mensaje: str) -> dict:
+        """Construye el diccionario de una alerta ligada a un tren."""
         return {"tipo": tipo, "nivel": nivel, "titulo": titulo, "mensaje": mensaje, "tren_id": tren.id, "numero": tren.numero}
 
     def _enviar(self, eventos: List[dict]) -> None:
+        """Envía las alertas al servicio de alertas; si no responde, las descarta."""
         if self.clientes is None:
             return
         for evento in eventos:
@@ -340,16 +360,19 @@ class TrenesService:
                 return
 
     def nombre_estacion(self, codigo: Optional[str]) -> Optional[str]:
+        """Devuelve el nombre de una estación, o su código si no se conoce."""
         if not codigo:
             return None
         return self.estaciones.get(codigo, {}).get("nombre", codigo)
 
     def titulo(self, tren: Tren) -> str:
+        """Texto corto del tren: producto y número, o línea y número en Cercanías."""
         if isinstance(tren, TrenCercanias):
             return f"Cercanías {tren.nombre_linea or ''} {tren.numero}".replace("  ", " ")
         return f"{tren.producto} {tren.numero}"
 
     def tramo(self, tren: Tren) -> str:
+        """Texto del tramo en el que está el tren: entre dos estaciones o cerca de una."""
         anterior, siguiente = self.nombre_estacion(tren.estacion_anterior), self.nombre_estacion(tren.estacion_siguiente)
         if anterior and siguiente and anterior != siguiente:
             return f"entre {anterior} y {siguiente}"
@@ -358,6 +381,7 @@ class TrenesService:
         return ""
 
     def rumbo_de(self, tren: Tren) -> Optional[float]:
+        """Rumbo del tren; si no se ha movido, hacia su próxima estación."""
         if tren.rumbo is not None:
             return tren.rumbo
         posicion, estacion = tren.posicion, self.estaciones.get(tren.estacion_siguiente or "")
@@ -369,12 +393,14 @@ class TrenesService:
 
     @staticmethod
     def estela(tren: Tren) -> List[List[float]]:
+        """Últimas posiciones del tren para dibujar su estela en el mapa."""
         puntos = list(tren.historial)[-PUNTOS_ESTELA:]
         if len(puntos) < 2 or puntos[0].distancia_a(puntos[-1]) < 40:
             return []
         return [[round(p.lat, 5), round(p.lon, 5)] for p in puntos]
 
     def publico(self) -> dict:
+        """Datos mínimos de todos los trenes y estadísticas para la portada pública."""
         estadisticas = self._resumen()
         trenes = []
         for tren in list(self.trenes.values()):
@@ -392,6 +418,7 @@ class TrenesService:
         return {**{c: estadisticas[c] for c in claves}, "trenes": trenes}
 
     def a_dict(self, tren: Tren) -> dict:
+        """Convierte un tren en diccionario con todos los datos que muestra la web."""
         posicion = tren.posicion
         datos = {
             "id": tren.id, "numero": tren.numero, "titulo": self.titulo(tren),
@@ -423,6 +450,7 @@ class TrenesService:
 
     def listar(self, categoria: Optional[str] = None, estado: Optional[str] = None, texto: Optional[str] = None,
                retraso_min: Optional[int] = None) -> List[dict]:
+        """Lista los trenes filtrados, del más retrasado al menos."""
         lista = []
         buscado = (texto or "").lower()
         for tren in list(self.trenes.values()):
@@ -439,6 +467,7 @@ class TrenesService:
         return sorted(lista, key=lambda d: (-(d["retraso_min"] or 0), d["numero"]))
 
     def recorrido(self, tren: Tren) -> Tuple[List[dict], List[List[float]]]:
+        """Devuelve las paradas del tren con su hora estimada y el trazado de su recorrido."""
         if not isinstance(tren, TrenVisor):
             return [], []
         datos = self.recorridos.get(tren.numero, {})
@@ -462,12 +491,14 @@ class TrenesService:
 
     @staticmethod
     def sumar(hora: Optional[str], minutos: int) -> Optional[str]:
+        """Suma minutos a una hora HH:MM."""
         if not hora:
             return None
         base = datetime.strptime(hora, "%H:%M") + timedelta(minutes=minutos)
         return base.strftime("%H:%M")
 
     def detalle(self, id_tren: str) -> Optional[dict]:
+        """Ficha completa de un tren: recorrido, historial y series de retraso y velocidad."""
         tren = self.trenes.get(id_tren)
         if tren is None:
             return None
@@ -482,6 +513,7 @@ class TrenesService:
         return datos
 
     def paso_por_estacion(self, codigo: str) -> List[dict]:
+        """Lista los trenes que aún no han pasado por una estación, por hora estimada."""
         resultado = []
         for tren in list(self.trenes.values()):
             if not isinstance(tren, TrenVisor):
@@ -493,9 +525,11 @@ class TrenesService:
         return sorted(resultado, key=lambda r: r["estimada"] or "99:99")
 
     def estadisticas(self) -> dict:
+        """Devuelve los totales actuales y la serie de evolución."""
         return {**self._resumen(), "serie": list(self.serie)}
 
     def _resumen(self) -> dict:
+        """Calcula totales por categoría y estado, retraso medio y puntualidad."""
         datos = [self.a_dict(t) for t in list(self.trenes.values())]
         con_retraso = [max(0, d["retraso_min"]) for d in datos if d["retraso_min"] is not None]
         por_categoria = {c.value: sum(d["categoria"] == c.value for d in datos) for c in Categoria}

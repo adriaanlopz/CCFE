@@ -1,3 +1,5 @@
+/* Utilidades de la interfaz: iconos, formato de horas y retrasos, avisos, preferencias y gráficas. */
+
 const ICONOS = {
   tren: '<rect x="5" y="3" width="14" height="13" rx="3"/><path d="M5 10h14"/><path d="M8 20l-2 2"/><path d="M16 20l2 2"/><path d="M9 13h.01"/><path d="M15 13h.01"/><path d="M8 16l-1 3h10l-1-3"/>',
   campana: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
@@ -38,20 +40,24 @@ export const CATEGORIAS = { av: "Alta Velocidad", ld: "Larga Distancia", md: "Me
 export const CORTOS = { av: "AV", ld: "LD", md: "MD", cercanias: "Cercanías" };
 export const COLORES = { av: "#b07cff", ld: "#2ec4d6", md: "#4cc38a", cercanias: "#5b9cf0" };
 
+/** Devuelve el SVG de un icono por su nombre. */
 export function icono(nombre, clase = "") {
   return `<svg class="icono ${clase}" viewBox="0 0 24 24" aria-hidden="true">${ICONOS[nombre] || ""}</svg>`;
 }
 
+/** Escapa un texto para insertarlo en HTML sin riesgo. */
 export function esc(texto) {
   return String(texto ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+/** Formatea una fecha ISO como hora HH:MM. */
 export function hora(iso) {
   if (!iso) return "";
   const d = new Date(iso);
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
+/** Texto de cuánto tiempo ha pasado desde una fecha. */
 export function hace(iso) {
   if (!iso) return "sin datos";
   const segundos = Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000));
@@ -61,34 +67,41 @@ export function hace(iso) {
   return `hace ${Math.floor(minutos / 60)} h ${minutos % 60} min`;
 }
 
+/** Etiqueta de color con el estado de un tren. */
 export function chipEstado(estadoTren) {
   return `<span class="estado e-${esc(estadoTren)}">${esc(ESTADOS[estadoTren] || estadoTren)}</span>`;
 }
 
+/** Etiqueta de color con el producto o la categoría de un tren. */
 export function chipCategoria(tren) {
   return `<span class="categoria" style="--c:${COLORES[tren.categoria] || "#98a3ad"}">${esc(tren.producto || CATEGORIAS[tren.categoria])}</span>`;
 }
 
+/** Etiqueta con el color de la línea de Cercanías. */
 export function chipLinea(tren) {
   if (!tren.linea) return "";
   return `<span class="linea-chip" style="background:${esc(tren.color || COLORES.cercanias)}">${esc(tren.linea)}</span>`;
 }
 
+/** Texto del retraso con su color: puntual, adelantado o con retraso. */
 export function textoRetraso(minutos) {
   if (minutos === null || minutos === undefined) return '<span class="tenue">-</span>';
   if (minutos <= 0) return `<span class="puntual">${minutos < 0 ? minutos : "0"} min</span>`;
   return `<span class="retraso ${minutos >= 30 ? "grave" : ""}">+${minutos} min</span>`;
 }
 
+/** Color del tren: el de su línea en Cercanías o el de su categoría. */
 export function colorTren(tren) {
   return tren.categoria === "cercanias" && tren.color ? tren.color : COLORES[tren.categoria] || "#98a3ad";
 }
 
+/** Velocidad del tren en km/h, o 0 si está parado. */
 export function velocidadTexto(tren) {
   if (tren.estado !== "en_marcha") return "0 km/h";
   return tren.velocidad_kmh >= 1 ? `${Math.round(tren.velocidad_kmh)} km/h` : "-";
 }
 
+/** Muestra un aviso emergente que desaparece solo. */
 export function avisar(texto, nivel = "info") {
   const contenedor = document.getElementById("avisos");
   if (!contenedor) return;
@@ -100,12 +113,14 @@ export function avisar(texto, nivel = "info") {
   while (contenedor.children.length > 4) contenedor.firstChild.remove();
 }
 
+/** Sustituye las marcas data-icono por su SVG. */
 export function pintarIconos(raiz = document) {
   raiz.querySelectorAll("[data-icono]").forEach((marca) => {
     marca.outerHTML = icono(marca.dataset.icono, marca.className || "");
   });
 }
 
+/** Anima un número desde su valor anterior hasta el nuevo. */
 export function animarNumero(elemento, valor, formato = (v) => Math.round(v).toLocaleString("es-ES")) {
   if (!elemento) return;
   const anterior = Number(elemento.dataset.valor);
@@ -127,6 +142,7 @@ export function animarNumero(elemento, valor, formato = (v) => Math.round(v).toL
   requestAnimationFrame(paso);
 }
 
+/** Lee una preferencia guardada en el navegador. */
 export function preferencia(clave, porDefecto) {
   try {
     const valor = localStorage.getItem(`ccfe.${clave}`);
@@ -136,10 +152,12 @@ export function preferencia(clave, porDefecto) {
   }
 }
 
+/** Guarda una preferencia en el navegador. */
 export function guardarPreferencia(clave, valor) {
   try { localStorage.setItem(`ccfe.${clave}`, JSON.stringify(valor)); } catch (e) {}
 }
 
+/** Dibuja una gráfica pequeña en SVG para los indicadores. */
 export function miniGrafica(valores, ancho = 56, alto = 18) {
   if (valores.length < 2) return "";
   const minimo = Math.min(...valores), maximo = Math.max(...valores);
@@ -152,6 +170,7 @@ export function miniGrafica(valores, ancho = 56, alto = 18) {
     <polyline points="${puntos.join(" ")}"/><circle cx="${x(valores.length - 1).toFixed(1)}" cy="${y(valores[valores.length - 1]).toFixed(1)}" r="1.9"/></svg>`;
 }
 
+/** Dibuja la gráfica de una serie temporal (retraso o velocidad) en SVG. */
 export function graficaSerie(serie, unidad) {
   if (!serie || serie.length < 2) return '<p class="tenue grafica-vacia">Aún no hay suficientes lecturas: la gráfica se llena sola cada 15 s.</p>';
   const ancho = 320, alto = 74;

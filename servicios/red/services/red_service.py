@@ -1,3 +1,5 @@
+"""Lógica del servicio de red: carga de los GTFS y consultas de estaciones, líneas y viajes."""
+
 import unicodedata
 from collections import defaultdict
 from datetime import datetime
@@ -10,6 +12,7 @@ from red.services.mapa_red import categoria_producto, construir_mapa
 
 
 def normalizar(texto: str) -> str:
+    """Quita tildes y pasa a minúsculas para comparar nombres."""
     sin_tildes = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
     return sin_tildes.lower()
 
@@ -18,6 +21,7 @@ class RedService:
     """Carga los horarios de Renfe y resuelve estaciones, líneas y viajes."""
 
     def __init__(self) -> None:
+        """Crea la red vacía, a la espera de cargar los horarios."""
         self.estaciones: Dict[str, Estacion] = {}
         self.lineas: Dict[str, LineaCercanias] = {}
         self.viajes: Dict[str, str] = {}
@@ -28,9 +32,11 @@ class RedService:
 
     @property
     def cargada(self) -> bool:
+        """Indica si la red ya se ha cargado."""
         return self.cargada_en is not None
 
     def cargar(self, gtfs_ld: Optional[Path], gtfs_cercanias: Optional[Path]) -> None:
+        """Carga estaciones, líneas, viajes y mapa de los dos GTFS y los sustituye de golpe."""
         estaciones: Dict[str, Estacion] = {}
         lineas: Dict[str, LineaCercanias] = {}
         viajes: Dict[str, str] = {}
@@ -63,6 +69,7 @@ class RedService:
     @staticmethod
     def _construir_mapa(gtfs_ld: Optional[Path], gtfs_cercanias: Optional[Path], estaciones: Dict[str, Estacion],
                         lineas: Dict[str, LineaCercanias], viajes: Dict[str, str], formas: Dict[str, str]) -> dict:
+        """Prepara los recorridos y las formas de los GTFS y construye el mapa."""
         recorridos: List[Tuple[Tuple[str, ...], str]] = []
         if gtfs_ld is not None:
             productos = {f["route_id"]: f.get("route_short_name", "") for f in leer_tabla(gtfs_ld, "routes.txt")}
@@ -93,22 +100,27 @@ class RedService:
         return mapa
 
     def estacion(self, codigo: str) -> Optional[Estacion]:
+        """Devuelve una estación por su código, con o sin ceros a la izquierda."""
         return self.estaciones.get(codigo) or self.estaciones.get(codigo.lstrip("0"))
 
     def viaje(self, id_viaje: str) -> Viaje:
+        """Devuelve el viaje con su línea de Cercanías."""
         return Viaje(id_viaje, self.lineas.get(self.viajes.get(id_viaje, "")))
 
     def listar_estaciones(self, servicio: Optional[str] = None) -> List[Estacion]:
+        """Lista las estaciones por nombre, todas o de un servicio."""
         lista = [e for e in self.estaciones.values() if servicio is None or servicio in e.servicios]
         return sorted(lista, key=lambda e: e.nombre)
 
     def buscar(self, texto: str, limite: int = 20) -> List[Estacion]:
+        """Busca estaciones por nombre sin tildes, primero las que empiezan por el texto."""
         buscado = normalizar(texto)
         coincidencias = [e for e in self.estaciones.values() if buscado in normalizar(e.nombre) or e.codigo == texto]
         coincidencias.sort(key=lambda e: (not normalizar(e.nombre).startswith(buscado), len(e.nombre)))
         return coincidencias[:limite]
 
     def resolver(self, codigos: List[str], viajes: List[str]) -> dict:
+        """Devuelve los datos de las estaciones y las líneas de los viajes pedidos."""
         estaciones = {}
         for codigo in codigos:
             estacion = self.estacion(codigo)
@@ -124,6 +136,7 @@ class RedService:
         return {"estaciones": estaciones, "viajes": lineas}
 
     def resumen(self) -> dict:
+        """Devuelve el estado de la carga y los recuentos de la red."""
         return {
             "cargada": self.cargada,
             "cargada_en": self.cargada_en.isoformat(timespec="seconds") if self.cargada_en else None,

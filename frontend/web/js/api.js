@@ -1,11 +1,15 @@
+/* Cliente de la API de CCFE: guarda la sesión, añade el token JWT y gestiona su caducidad. */
+
 const BASE = "/api";
 let token = leer("token");
 let alCaducar = () => {};
 
+/** Lee un valor de la sesión del navegador, o null si no se puede. */
 function leer(clave) {
   try { return sessionStorage.getItem(clave); } catch (e) { return null; }
 }
 
+/** Guarda un valor en la sesión del navegador; con null lo borra. */
 function guardar(clave, valor) {
   try {
     if (valor === null) sessionStorage.removeItem(clave);
@@ -13,14 +17,17 @@ function guardar(clave, valor) {
   } catch (e) {}
 }
 
+/** Devuelve la sesión actual (token, nombre y rol), o null si no hay. */
 export function sesion() {
   return token ? { token, nombre: leer("nombre"), rol: leer("rol") } : null;
 }
 
+/** Registra la función que se llama cuando el token caduca. */
 export function onCaducada(funcion) {
   alCaducar = funcion;
 }
 
+/** Llama a la API con el token y devuelve el JSON; si responde 401 cierra la sesión. */
 export async function api(ruta, opciones = {}) {
   const respuesta = await fetch(BASE + ruta, {
     ...opciones,
@@ -43,6 +50,7 @@ export async function api(ruta, opciones = {}) {
   return datos;
 }
 
+/** Guarda el token y los datos del usuario tras entrar. */
 function abrirSesion(datos) {
   token = datos.access_token;
   guardar("token", token);
@@ -51,14 +59,17 @@ function abrirSesion(datos) {
   return sesion();
 }
 
+/** Inicia sesión con correo y contraseña. */
 export async function entrar(email, password) {
   return abrirSesion(await api("/usuarios/auth/login", { method: "POST", body: { email, password } }));
 }
 
+/** Inicia sesión como invitado con el perfil de consulta. */
 export async function entrarComoInvitado() {
   return abrirSesion(await api("/usuarios/auth/invitado", { method: "POST" }));
 }
 
+/** Borra el token y los datos de la sesión. */
 export function cerrarSesion() {
   token = null;
   ["token", "nombre", "rol"].forEach((c) => guardar(c, null));

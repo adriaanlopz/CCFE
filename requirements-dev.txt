@@ -1,3 +1,4 @@
+# Dependencias para desarrollo: las del proyecto más pytest y requests (cliente de ejemplo).
 -r requirements.txt
 pytest==9.2.0
 requests==2.32.3

@@ -1,3 +1,5 @@
+/* Ficha de un tren: datos, incidencias, recorrido, gráficas y asignación de vía. */
+
 import { api } from "../api.js";
 import { acciones, estado, puede } from "../estado.js";
 import { avisar, chipCategoria, chipEstado, chipLinea, esc, graficaSerie, hace, hora, icono, textoRetraso, velocidadTexto } from "../util.js";
@@ -5,16 +7,19 @@ import * as mapa from "./mapa.js";
 
 const $ = (id) => document.getElementById(id);
 
+/** HTML de un dato de la ficha con su título. */
 function dato(titulo, valor, extra = "") {
   return `<div class="dato"><small>${titulo}</small><b>${valor}</b>${extra ? `<em>${extra}</em>` : ""}</div>`;
 }
 
 const RUMBOS = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
 
+/** Convierte un rumbo en grados en su punto cardinal. */
 function cardinal(grados) {
   return grados === null || grados === undefined ? "-" : RUMBOS[Math.round(grados / 45) % 8];
 }
 
+/** Minutos que faltan hasta una hora HH:MM. */
 function minutosHasta(horaTexto) {
   if (!horaTexto) return null;
   const [h, m] = horaTexto.split(":").map(Number);
@@ -27,6 +32,7 @@ function minutosHasta(horaTexto) {
   return minutos;
 }
 
+/** Texto de cuánto falta para llegar. */
 function cuentaAtras(minutos) {
   if (minutos === null) return "";
   if (minutos <= 0) return "llegando";
@@ -36,11 +42,13 @@ function cuentaAtras(minutos) {
 
 const DURACIONES = [3, 5, 10, 15, 20, 30];
 
+/** Hora de llegada propuesta para pedir vía. */
 function horaPorDefecto(detalle) {
   const base = detalle.hora_llegada_siguiente ? new Date(detalle.hora_llegada_siguiente) : new Date(Date.now() + 5 * 60000);
   return `${String(base.getHours()).padStart(2, "0")}:${String(base.getMinutes()).padStart(2, "0")}`;
 }
 
+/** Convierte una hora HH:MM de hoy en fecha ISO. */
 function llegadaIso(horaTexto) {
   const [h, m] = horaTexto.split(":").map(Number);
   const ahora = new Date();
@@ -51,6 +59,7 @@ function llegadaIso(horaTexto) {
   return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-${dos(fecha.getDate())}T${dos(fecha.getHours())}:${dos(fecha.getMinutes())}:00`;
 }
 
+/** Sección con las incidencias que afectan al tren. */
 function seccionIncidencias(detalle) {
   if (!detalle.incidencias?.length) return "";
   return `<div class="seccion seccion-incidencias"><h4>Incidencias que le afectan</h4>
@@ -58,6 +67,7 @@ function seccionIncidencias(detalle) {
   </div>`;
 }
 
+/** Pide la vía asignada al tren en su próxima estación. */
 async function cargarVia(detalle) {
   const caja = $("det-via");
   if (!caja) return;
@@ -70,6 +80,7 @@ async function cargarVia(detalle) {
   pintarVia(detalle, asignaciones.find((a) => a.estacion === detalle.codigo_siguiente) || null);
 }
 
+/** Pinta el bloque de asignación de vía con las vías libres y los conflictos. */
 function pintarVia(detalle, actual, mensaje = "", conflictos = []) {
   const caja = $("det-via");
   if (!caja) return;
@@ -92,6 +103,7 @@ function pintarVia(detalle, actual, mensaje = "", conflictos = []) {
     </form>
     <div class="vias-libres" id="det-vias-libres"></div>
     ${mensaje ? `<div class="mensaje-via ${conflictos.length ? "conflicto" : ""}">${mensaje}${conflictos.length ? `<ul>${conflictos.map((c) => `<li>Vía ${esc(c.via)} ocupada por <b>${esc(c.tren)}</b> de ${hora(c.llegada)} a ${hora(c.salida)}</li>`).join("")}</ul><button type="button" class="boton mini" id="det-via-forzar">Asignar igualmente</button>` : ""}</div>` : ""}`;
+  /** Pide las vías libres para la hora de llegada elegida. */
   const libres = async () => {
     try {
       const llegada = actual ? actual.llegada : llegadaIso($("det-via-hora").value);
@@ -107,6 +119,7 @@ function pintarVia(detalle, actual, mensaje = "", conflictos = []) {
     const chip = e.target.closest("[data-via]");
     if (chip) $("det-via-num").value = chip.dataset.via;
   };
+  /** Asigna o cambia la vía; si hay conflicto, ofrece forzarla. */
   const enviar = async (forzar) => {
     const via = $("det-via-num").value.trim();
     const minutosElegidos = Number($("det-via-min").value);
@@ -135,6 +148,7 @@ function pintarVia(detalle, actual, mensaje = "", conflictos = []) {
   };
 }
 
+/** Barra de progreso del tren entre su origen y su destino. */
 function progreso(detalle) {
   const paradas = detalle.recorrido || [];
   if (paradas.length < 2) return "";
@@ -147,6 +161,7 @@ function progreso(detalle) {
     <small class="tenue">${pasadas} de ${paradas.length} paradas hechas</small></div>`;
 }
 
+/** Lista de paradas con las ya pasadas y la hora estimada de las siguientes. */
 function paradas(detalle) {
   if (!detalle.recorrido?.length) {
     return detalle.categoria === "cercanias"
@@ -165,6 +180,7 @@ function paradas(detalle) {
   }).join("")}</ol>`;
 }
 
+/** Pinta la ficha completa del tren. */
 function pintar(detalle) {
   const viaPrevia = $("det-via");
   const conservarVia = viaPrevia && viaPrevia.dataset.tren === detalle.id && viaPrevia.dataset.estacion === (detalle.codigo_siguiente || "") ? viaPrevia : null;
@@ -200,6 +216,7 @@ function pintar(detalle) {
   $("det-seguir").onclick = () => irAlMapa(() => mapa.seguir(!estado.seguir));
 }
 
+/** Cambia a la vista del mapa y hace la acción indicada. */
 function irAlMapa(accion) {
   if (location.hash !== "#mapa" && location.hash !== "") {
     location.hash = "#mapa";
@@ -209,6 +226,7 @@ function irAlMapa(accion) {
   }
 }
 
+/** Vuelve a pedir la ficha del tren abierto. */
 export async function actualizar() {
   if (!estado.detalleId || $("panel-detalle").hidden) return;
   const id = estado.detalleId;
@@ -224,10 +242,12 @@ export async function actualizar() {
   }
 }
 
+/** Repinta la ficha con los datos ya cargados. */
 export function repintar() {
   if (estado.detalle && !$("panel-detalle").hidden) pintar(estado.detalle);
 }
 
+/** Cierra la ficha y quita el recorrido del mapa. */
 export function cerrar() {
   estado.detalleId = null;
   estado.detalle = null;

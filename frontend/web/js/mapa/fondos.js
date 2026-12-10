@@ -1,3 +1,5 @@
+/* Capas de fondo del mapa: mapa base, red de líneas, vías de OpenRailwayMap y estaciones. */
+
 import { api } from "../api.js";
 import { CATEGORIAS, COLORES, esc } from "../util.js";
 import { IndiceLineas } from "./trenes.js";
@@ -44,6 +46,7 @@ const GROSOR = { av: 3.4, ld: 2.4, md: 1.8, cercanias: 2.6 };
 const ORDEN = ["md", "ld", "av", "cercanias"];
 const BORDE = { oscuro: "#0a0d12", claro: "#ffffff", satelite: "rgba(0,0,0,.75)" };
 
+/** Crea las capas del mapa en el orden de dibujo. */
 export function crearPanes(mapa) {
   [["vias", 250], ["lineas", 350], ["etiquetas", 380], ["estaciones", 390]].forEach(([nombre, z]) => {
     const pane = mapa.createPane(nombre);
@@ -63,8 +66,10 @@ export function crearPanes(mapa) {
   alinear();
 }
 
+/** Mapa base (oscuro, claro o satélite). */
 export class Fondo {
 
+  /** Guarda el mapa y la función que se llama si falla la carga. */
   constructor(mapa, alFallar) {
     this.mapa = mapa;
     this.alFallar = alFallar;
@@ -73,10 +78,12 @@ export class Fondo {
     this.errores = 0;
   }
 
+  /** Tono del fondo actual, oscuro o claro. */
   get tono() {
     return FONDOS[this.clave]?.tono || "oscuro";
   }
 
+  /** Cambia el mapa base. */
   poner(clave) {
     const fondo = FONDOS[clave] || FONDOS.oscuro;
     this.capas.forEach((c) => c.remove());
@@ -100,11 +107,13 @@ export class Fondo {
 
 let datosRed = null;
 
+/** Pide una vez el mapa de la red al servicio de red. */
 export async function cargarRed() {
   if (!datosRed) datosRed = await api("/red/mapa");
   return datosRed;
 }
 
+/** Coordenadas del trazado de una forma de Cercanías, invertida si hace falta. */
 export function geometriaForma(forma) {
   if (!datosRed || !forma) return null;
   const invertida = forma.endsWith("_INV");
@@ -114,6 +123,7 @@ export function geometriaForma(forma) {
   return invertida ? [...linea.coords].reverse() : linea.coords;
 }
 
+/** Factor de grosor de las líneas según el zoom. */
 function factorZoom(zoom) {
   if (zoom <= 5) return 0.6;
   if (zoom <= 6) return 0.75;
@@ -123,8 +133,10 @@ function factorZoom(zoom) {
   return 1.8;
 }
 
+/** Red de líneas de AV, LD, MD y Cercanías dibujada en canvas. */
 export class RedLineas {
 
+  /** Prepara el dibujo de las líneas en su capa. */
   constructor(mapa) {
     this.mapa = mapa;
     this.render = L.canvas({ pane: "lineas", padding: 0.4 });
@@ -134,10 +146,12 @@ export class RedLineas {
     this.mapa.on("zoomend", () => this.estilo());
   }
 
+  /** Índice de líneas para encarrilar los trenes, si la capa está visible. */
   get indice() {
     return this.grupo && this.mapa.hasLayer(this.grupo) ? this.indiceLineas : null;
   }
 
+  /** Muestra u oculta la red y la carga la primera vez. */
   async mostrar(visible, tono) {
     this.tono = tono;
     if (!visible) {
@@ -166,6 +180,7 @@ export class RedLineas {
     this.estilo();
   }
 
+  /** Ajusta el grosor de las líneas al zoom. */
   estilo() {
     if (!this.grupo || !this.mapa.hasLayer(this.grupo)) return;
     const zoom = this.mapa.getZoom();
@@ -180,8 +195,10 @@ export class RedLineas {
   }
 }
 
+/** Vías reales de OpenRailwayMap. */
 export class CapaVias {
 
+  /** Prepara la capa de teselas de OpenRailwayMap. */
   constructor(mapa) {
     this.capa = L.tileLayer("https://{s}.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png", {
       pane: "vias", maxZoom: 19, subdomains: "abc", opacity: 0.6, className: "teselas-vias",
@@ -190,14 +207,17 @@ export class CapaVias {
     this.mapa = mapa;
   }
 
+  /** Muestra u oculta las vías. */
   mostrar(visible) {
     if (visible) this.capa.addTo(this.mapa);
     else this.capa.remove();
   }
 }
 
+/** Estaciones de la red con su nombre. */
 export class CapaEstaciones {
 
+  /** Guarda el mapa y la función que se llama al pulsar una estación. */
   constructor(mapa, alPulsar) {
     this.mapa = mapa;
     this.alPulsar = alPulsar;
@@ -208,6 +228,7 @@ export class CapaEstaciones {
     this.mapa.on("zoomend", () => this.filtrar());
   }
 
+  /** Muestra u oculta las estaciones y las carga la primera vez. */
   async mostrar(visible, tono) {
     this.visible = visible;
     this.tono = tono;
@@ -228,6 +249,7 @@ export class CapaEstaciones {
     this.filtrar();
   }
 
+  /** Muestra más o menos estaciones según el zoom. */
   filtrar() {
     if (!this.marcas) return;
     const zoom = this.mapa.getZoom();

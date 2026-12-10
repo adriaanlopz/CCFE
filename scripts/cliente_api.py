@@ -1,3 +1,5 @@
+"""Cliente de ejemplo que recorre la API de CCFE con requests (práctica 2)."""
+
 import os
 import sys
 from datetime import datetime, timedelta

@@ -1,3 +1,5 @@
+/* Portada pública: mapa con todos los trenes y cifras en directo, sin necesidad de entrar. */
+
 import { api } from "./api.js";
 import { Fondo, RedLineas, crearPanes } from "./mapa/fondos.js";
 import { CapaTrenes } from "./mapa/trenes.js";
@@ -13,6 +15,7 @@ let temporizador = null;
 let reloj = null;
 let ultimo = null;
 
+/** Ajusta el mapa de la portada a España. */
 function encuadrar() {
   if (!mapa) return;
   mapa.invalidateSize();
@@ -20,6 +23,7 @@ function encuadrar() {
   mapa.fitBounds(ESPANA, { paddingTopLeft: [ancho > 980 ? ancho * 0.44 : 20, 80], paddingBottomRight: [30, 40], animate: false });
 }
 
+/** Pide los datos públicos de los trenes y repinta la portada. */
 async function leer() {
   try {
     ultimo = await api("/trenes/publico");
@@ -30,6 +34,7 @@ async function leer() {
   }
 }
 
+/** Actualiza las cifras de la portada con animación. */
 function pintarCifras() {
   if (!ultimo) return;
   animarNumero($("pc-total"), ultimo.total);
@@ -38,6 +43,7 @@ function pintarCifras() {
   pintarEstado();
 }
 
+/** Muestra si los datos son en directo o de una muestra grabada. */
 function pintarEstado() {
   if (!ultimo) return;
   const grabado = ultimo.modo === "grabado";
@@ -45,6 +51,7 @@ function pintarEstado() {
   $("pc-punto").className = `punto-vivo ${grabado ? "" : "vivo"}`;
 }
 
+/** Crea el mapa de la portada y empieza a actualizarlo. */
 export function montarPortada(alEntrar) {
   if (mapa) return;
   const caja = $("portada-mapa");
@@ -68,6 +75,7 @@ export function montarPortada(alEntrar) {
   window.addEventListener("resize", encuadrar);
 }
 
+/** Para las actualizaciones y quita el mapa de la portada. */
 export function desmontarPortada() {
   clearInterval(temporizador);
   clearInterval(reloj);

@@ -1,3 +1,5 @@
+/* Arranque del panel: acceso, cabecera con indicadores, refresco periódico y cambio de vistas. */
+
 import { api, cerrarSesion, entrar, entrarComoInvitado, onCaducada, sesion } from "./api.js";
 import { acciones, estado } from "./estado.js";
 import { desmontarPortada, montarPortada } from "./portada.js";
@@ -28,6 +30,7 @@ let reloj = null;
 let ocupado = false;
 let vistas = null;
 
+/** Vuelve a la portada pública y para el refresco del panel. */
 function mostrarAcceso() {
   clearInterval(temporizador);
   clearInterval(reloj);
@@ -38,16 +41,19 @@ function mostrarAcceso() {
   montarPortada(abrirAcceso);
 }
 
+/** Abre la ventana de inicio de sesión. */
 function abrirAcceso() {
   $("acceso").hidden = false;
   $("mensaje-acceso").textContent = "";
   setTimeout(() => $("email").focus(), 50);
 }
 
+/** Cierra la ventana de inicio de sesión. */
 function cerrarAcceso() {
   $("acceso").hidden = true;
 }
 
+/** Conecta el formulario de acceso y el botón de invitado. */
 function prepararAcceso() {
   $("formulario-acceso").onsubmit = async (e) => {
     e.preventDefault();
@@ -72,11 +78,13 @@ function prepararAcceso() {
   };
 }
 
+/** Crea los indicadores de la cabecera y conecta sus botones. */
 function prepararCabecera() {
   $("indicadores").innerHTML = KPIS.map(([clave, titulo]) => `
     <div class="kpi" data-kpi="${clave}"><small>${titulo}</small><div class="kpi-fila"><b data-valor="">-</b><span class="kpi-mini"></span></div></div>`).join("");
 }
 
+/** Abre el panel para el usuario y empieza el refresco periódico. */
 async function iniciar(usuario) {
   estado.usuario = usuario;
   vistas = null;
@@ -97,6 +105,7 @@ async function iniciar(usuario) {
   pintarReloj();
 }
 
+/** Pide trenes, estadísticas, alertas e incidencias y repinta lo que esté a la vista. */
 async function refrescar() {
   if (ocupado || !estado.usuario) return;
   ocupado = true;
@@ -115,6 +124,7 @@ async function refrescar() {
   }
 }
 
+/** Muestra un aviso por cada alerta nueva desde el último refresco. */
 function avisarNuevas(recientes) {
   if (vistas === null) {
     vistas = new Set(recientes.map((a) => a.id));
@@ -126,6 +136,7 @@ function avisarNuevas(recientes) {
   });
 }
 
+/** Repinta la cabecera, la navegación, las alertas y la vista activa. */
 function pintar() {
   pintarCabecera();
   pintarNavegacion();
@@ -134,6 +145,7 @@ function pintar() {
   detalle.actualizar();
 }
 
+/** Actualiza el reloj de la cabecera. */
 function pintarReloj() {
   const ahora = new Date();
   $("reloj-hora").textContent = ahora.toLocaleTimeString("es-ES");
@@ -147,6 +159,7 @@ function pintarReloj() {
   $("progreso-ciclo").style.transform = `scaleX(${avance})`;
 }
 
+/** Actualiza los indicadores de la cabecera. */
 function pintarCabecera() {
   const e = estado.estadisticas;
   if (!e) return;
@@ -173,6 +186,7 @@ function pintarCabecera() {
   $("contador-alertas").textContent = sinLeer > 99 ? "99+" : sinLeer;
 }
 
+/** Actualiza los contadores del menú. */
 function pintarNavegacion() {
   $("insignia-trenes").textContent = estado.trenes.length || "";
   const sinLeer = estado.resumenAlertas?.sin_leer || 0;
@@ -184,12 +198,14 @@ function pintarNavegacion() {
   $("nav-modo").className = `modo ${estado.estadisticas?.modo === "grabado" ? "grabado" : ""}`;
 }
 
+/** Pinta la lista de alertas del panel lateral. */
 function pintarAlertas() {
   if ($("panel-alertas").hidden) return;
   $("lista-alertas").innerHTML = estado.alertas.map((a) => `<div class="alerta ${esc(a.nivel)} ${a.leida ? "leida" : ""}" ${a.tren_id ? `data-tren="${esc(a.tren_id)}"` : ""}><b>${esc(a.titulo)}</b><p>${esc(a.mensaje)}</p><small>${hace(a.fecha)} · ${esc(TIPOS_ALERTA[a.tipo] || a.tipo)}</small></div>`).join("")
     || '<p class="vacio">Sin alertas</p>';
 }
 
+/** Monta la vista que indica la dirección (#mapa, #trenes o #incidencias). */
 function cambiarVista() {
   if (!estado.usuario) return;
   const nombre = (location.hash || "#mapa").slice(1);
@@ -207,6 +223,7 @@ function cambiarVista() {
   if (nueva === "mapa" && estado.detalle) mapa.mostrarRecorrido(estado.detalle);
 }
 
+/** Abre la ficha de un tren. */
 function abrirDetalle(id) {
   if (!id) return;
   if (estado.detalleId !== id) {
@@ -221,6 +238,7 @@ function abrirDetalle(id) {
   if (estado.vista === "mapa") mapa.actualizar();
 }
 
+/** Cierra la ficha del tren. */
 function cerrarDetalle() {
   $("panel-detalle").hidden = true;
   detalle.cerrar();

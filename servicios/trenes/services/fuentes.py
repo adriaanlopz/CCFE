@@ -1,3 +1,5 @@
+"""Lectura de las cinco fuentes de Renfe, en directo o desde una muestra grabada."""
+
 import json
 import logging
 import time
@@ -32,6 +34,7 @@ class EstadoFuente:
     """Estado de lectura de una fuente de Renfe."""
 
     def __init__(self, nombre: str, origen: str) -> None:
+        """Crea el estado de una fuente sin lecturas todavía."""
         self.nombre: str = nombre
         self.origen: str = origen
         self.ultimo_ok: Optional[datetime] = None
@@ -44,9 +47,11 @@ class EstadoFuente:
 
     @property
     def disponible(self) -> bool:
+        """Indica si la última lectura fue correcta."""
         return self.ultima_lectura_ok
 
     def a_dict(self) -> dict:
+        """Devuelve el estado de la fuente como diccionario."""
         return {
             "nombre": self.nombre, "origen": self.origen, "disponible": self.disponible, "elementos": self.elementos,
             "ultimo_ok": self.ultimo_ok.isoformat(timespec="seconds") if self.ultimo_ok else None,
@@ -54,6 +59,7 @@ class EstadoFuente:
         }
 
     def anotar(self, correcta: bool, milisegundos: int, elementos: int) -> None:
+        """Apunta el resultado de una lectura en el historial."""
         self.ultima_lectura_ok = correcta
         self.ultimo_ms = milisegundos
         self.historial.append({"momento": datetime.now().isoformat(timespec="seconds"), "ok": correcta,
@@ -64,6 +70,7 @@ class LectorFuentes:
     """Lee las fuentes de Renfe en directo o desde una muestra grabada."""
 
     def __init__(self, modo: str = "directo", carpeta: Optional[Path] = None, http=httpx) -> None:
+        """Prepara el lector en modo directo o grabado; ValueError si el modo no existe."""
         if modo not in ("directo", "grabado"):
             raise ValueError(f"Modo de fuentes desconocido: {modo}")
         self.modo: str = modo
@@ -75,6 +82,7 @@ class LectorFuentes:
         }
 
     def leer(self, nombre: str) -> dict:
+        """Lee una fuente, apunta si fue bien y devuelve su JSON; si falla, lanza el error."""
         estado = self.estados[nombre]
         inicio = time.perf_counter()
         try:
@@ -96,4 +104,5 @@ class LectorFuentes:
         return datos
 
     def resumen(self) -> list[dict]:
+        """Devuelve el estado de todas las fuentes."""
         return [estado.a_dict() for estado in self.estados.values()]

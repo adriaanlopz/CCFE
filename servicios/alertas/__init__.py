@@ -1,0 +1,1 @@
+"""Microservicio alertas de CCFE."""

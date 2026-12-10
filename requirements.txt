@@ -1,3 +1,4 @@
+# Dependencias de los microservicios (versiones fijas): API, servidor, validación, HTTP y JWT.
 fastapi==0.162.6
 uvicorn==0.54.0
 pydantic==2.14.3
